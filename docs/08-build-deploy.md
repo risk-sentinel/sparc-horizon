@@ -75,7 +75,7 @@ decisions on 2026-11-19, not from the original sketch here, which said "mTLS":
 | Trust | The system trust roots. No CA-file setting (`HORIZON_SPARC_CA` is withdrawn) | A per-deployment CA file is not the model. Trust follows SPARC's trust-store relationship model ([`sparc#1354`](https://github.com/risk-sentinel/sparc/issues/1354)) when it lands |
 | What is fetched | `GET /api/v1/{ssp,sap,sar,poam}_documents/:id/export?format=oscal&validate=true`, and `GET /api/v1/control_mappings/:id/export` with the same parameters | Schema-validated OSCAL only. A document SPARC refuses (422) is reported, never re-requested unvalidated. Mappings go through the same export code in SPARC |
 | What is checked | The body's only top-level key is the kind's OSCAL model: `system-security-plan`, `assessment-plan`, `assessment-results`, `plan-of-action-and-milestones` or `mapping-collection` | SPARC's field JSON, an error page or another model is never written as the document asked for |
-| Caching | `If-None-Match` with each document's ETag; a 304 is answered from the cache after its digest is checked | SPARC's ETag digests the exported bytes, so a 304 means the bytes are unchanged |
+| Caching | `If-None-Match` with each document's ETag, sent without a `W/` prefix; a 304 is answered from the cache after its digest is checked | SPARC's ETag digests the exported bytes, so a 304 means the bytes are unchanged. A gzipping proxy in front of SPARC weakens the ETag, and SPARC compares strongly (sparc#1416), so the weak marker is dropped (#142) |
 | Redirects | Followed on the same scheme and host only | A response from elsewhere is never read as SPARC's |
 
 **Content-Security-Policy, per surface (#122).** Every response carries one, with `nosniff` and

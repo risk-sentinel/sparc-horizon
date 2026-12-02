@@ -1,6 +1,7 @@
 package sparc
 
 import (
+	"compress/gzip"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -33,6 +34,11 @@ type fakeSPARC struct {
 	// countSkew and pagesSkew add to meta.count and meta.pages on pages after
 	// the first: a list that changed while it was being walked.
 	countSkew, pagesSkew int
+	// gzipProxy plays the nginx in front of a deployed SPARC (#142): a body is
+	// gzipped for a client that accepts it and its ETag weakened to W/, while
+	// SPARC behind it still compares If-None-Match strongly (sparc#1416).
+	gzipProxy bool
+	gzipped   int // export bodies sent gzipped
 }
 
 func newFake() *fakeSPARC {
@@ -107,8 +113,17 @@ func (f *fakeSPARC) export(w http.ResponseWriter, r *http.Request, col, key stri
 		return
 	}
 	f.sent++
-	w.Header().Set("ETag", tag)
 	w.Header().Set("Content-Type", "application/json")
+	if f.gzipProxy && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		f.gzipped++
+		w.Header().Set("ETag", "W/"+tag)
+		w.Header().Set("Content-Encoding", "gzip")
+		zw := gzip.NewWriter(w)
+		_, _ = zw.Write([]byte(body))
+		_ = zw.Close()
+		return
+	}
+	w.Header().Set("ETag", tag)
 	_, _ = w.Write([]byte(body))
 }
 
@@ -330,6 +345,38 @@ func TestUnchangedDocumentIsNotTransferredAgain(t *testing.T) {
 	res, err = c.Export(context.Background(), d)
 	if err != nil || res.Unchanged || f.sent != 2 {
 		t.Fatalf("after a change: unchanged=%v sent=%d err=%v", res.Unchanged, f.sent, err)
+	}
+}
+
+// #142: behind a compressing proxy the ETag arrives weak, and SPARC compares
+// If-None-Match strongly. Sent back as stored it never matches; sent back
+// without W/ it does, and the body still comes from the digest-checked cache.
+func TestAWeakenedETagStillGetsA304(t *testing.T) {
+	f := newFake()
+	f.gzipProxy = true
+	f.add(Mapping, "ksi", oscalBody(Mapping, "a"))
+	cache, err := OpenCache(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, _ := start(t, f, func(cfg *Config) { cfg.Cache = cache })
+	d := Document{Kind: Mapping, Slug: "ksi"}
+	first, err := c.Export(context.Background(), d)
+	if err != nil || string(first.Body) != oscalBody(Mapping, "a") {
+		t.Fatalf("first export: %q %v", first.Body, err)
+	}
+	if f.gzipped != 1 {
+		t.Fatalf("%d bodies gzipped, want 1: the proxy was not exercised", f.gzipped)
+	}
+	second, err := c.Export(context.Background(), d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !second.Unchanged || f.sent != 1 || f.notMod != 1 {
+		t.Fatalf("unchanged=%v sent=%d 304s=%d, want true 1 1", second.Unchanged, f.sent, f.notMod)
+	}
+	if string(second.Body) != oscalBody(Mapping, "a") {
+		t.Errorf("cached body %q", second.Body)
 	}
 }
 

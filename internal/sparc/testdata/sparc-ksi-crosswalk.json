@@ -1,0 +1,83 @@
+{
+  "mapping-collection": {
+    "uuid": "51eb1536-8d94-4010-9eba-14f5836c4d36",
+    "metadata": {
+      "title": "FedRAMP 20x KSI to NIST SP 800-53 Rev 5",
+      "version": "2026.11.02.01",
+      "oscal-version": "1.2.1",
+      "last-modified": "2026-11-20T00:00:00Z",
+      "roles": [
+        {
+          "id": "creator",
+          "title": "Document Creator"
+        }
+      ],
+      "parties": [
+        {
+          "uuid": "862a358a-ef31-465a-919a-37b3f9240f07",
+          "type": "organization",
+          "name": "Example Organization"
+        }
+      ]
+    },
+    "provenance": {
+      "method": "human",
+      "matching-rationale": "functional",
+      "status": "complete",
+      "mapping-description": "FedRAMP's own crosswalk from each Key Security Indicator to NIST SP 800-53 Rev 5, from the controls[] of FedRAMP/rules 2026.11.02.01. FedRAMP authors it; SPARC does not."
+    },
+    "mappings": [
+      {
+        "uuid": "3437f8ec-6e08-43e5-bedc-565efc001a54",
+        "source-resource": {
+          "type": "catalog",
+          "href": "#23b49131-f44e-426e-8ede-6caf87b190b1"
+        },
+        "target-resource": {
+          "type": "catalog",
+          "href": "#58fa7cb1-ff7f-4c80-b52b-574294443e99"
+        },
+        "maps": [
+          {
+            "uuid": "7b4b201c-5ce4-487e-93d4-f1b463f29556",
+            "relationship": "intersects",
+            "sources": [{ "type": "control", "id-ref": "ksi-ced-rat" }],
+            "targets": [{ "type": "control", "id-ref": "at-2" }]
+          },
+          {
+            "uuid": "336a1f25-ba93-436e-8047-2acb8fb50af4",
+            "relationship": "intersects",
+            "sources": [{ "type": "control", "id-ref": "ksi-ced-rat" }],
+            "targets": [{ "type": "control", "id-ref": "at-2.2" }]
+          },
+          {
+            "uuid": "117404e3-06e9-4aed-a165-979211eb6bac",
+            "relationship": "intersects",
+            "sources": [{ "type": "control", "id-ref": "ksi-cmt-lmc" }],
+            "targets": [{ "type": "control", "id-ref": "cm-3" }]
+          },
+          {
+            "uuid": "54dab0c3-4313-41d8-9def-bc6093018b83",
+            "relationship": "intersects",
+            "sources": [{ "type": "control", "id-ref": "ksi-cmt-lmc" }],
+            "targets": [{ "type": "control", "id-ref": "au-2" }]
+          }
+        ]
+      }
+    ],
+    "back-matter": {
+      "resources": [
+        {
+          "uuid": "23b49131-f44e-426e-8ede-6caf87b190b1",
+          "title": "FedRAMP 20x Key Security Indicators",
+          "props": [{ "name": "type", "value": "catalog" }]
+        },
+        {
+          "uuid": "58fa7cb1-ff7f-4c80-b52b-574294443e99",
+          "title": "NIST SP 800-53 Rev 5",
+          "props": [{ "name": "type", "value": "catalog" }]
+        }
+      ]
+    }
+  }
+}

@@ -101,7 +101,7 @@ func (p *puller) kind(ctx context.Context, k Kind) {
 			fetched++
 		}
 	}
-	_, _ = fmt.Fprintf(p.log, "%-4s %d listed, %d transferred, %d unchanged (304)\n", k, len(docs), fetched, unchanged)
+	_, _ = fmt.Fprintf(p.log, "%-7s %d listed, %d transferred, %d unchanged (304)\n", k, len(docs), fetched, unchanged)
 }
 
 // claim makes out sparcpull's folder: created owner-only if missing, marked if

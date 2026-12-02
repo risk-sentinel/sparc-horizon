@@ -6,10 +6,12 @@
 //   - Authentication is `Authorization: Bearer`, a `sparc_` service token or an
 //     OIDC JWT. There is no client certificate.
 //   - A list is `{data: [...], meta: {page, pages, count, items}}`.
-//   - Each document is at `/api/v1/<kind>_documents/<id>/export?format=oscal`.
-//     SPARC validates the export against the NIST schema by default and answers
-//     422 for a document that does not conform. This client never asks for the
-//     unvalidated escape hatch.
+//   - Each document is at `/api/v1/<kind>_documents/<id>/export?format=oscal`,
+//     and a mapping at `/api/v1/control_mappings/<id>/export` (#127, sparc
+//     origin/main 668c56e0), through the same export code. SPARC validates the
+//     export against the NIST schema by default and answers 422 for a document
+//     that does not conform. This client never asks for the unvalidated escape
+//     hatch.
 //   - The export's strong ETag digests the exported bytes, so a 304 means the
 //     bytes are unchanged, not merely that `updated_at` is.
 //
@@ -43,15 +45,18 @@ type Kind string
 
 // The kinds Horizon reads, in the evidence chain's order. The assessment plan
 // is needed because assessment results reach their SSP through it (import-ap).
+// A mapping is SPARC's crosswalk between two catalogs, which the KSI column
+// axis reads (P2); it is pulled and stored now, and selected by nothing yet.
 const (
-	SSP  Kind = "ssp"
-	SAP  Kind = "sap"
-	SAR  Kind = "sar"
-	POAM Kind = "poam"
+	SSP     Kind = "ssp"
+	SAP     Kind = "sap"
+	SAR     Kind = "sar"
+	POAM    Kind = "poam"
+	Mapping Kind = "mapping"
 )
 
 // Kinds is every kind, in pull order.
-var Kinds = []Kind{SSP, SAP, SAR, POAM}
+var Kinds = []Kind{SSP, SAP, SAR, POAM, Mapping}
 
 // root is the OSCAL model key a kind's export must carry. A body without it is
 // not the OSCAL document asked for: SPARC's own field JSON, an error page, or a
@@ -66,11 +71,20 @@ func (k Kind) root() string {
 		return "assessment-results"
 	case POAM:
 		return "plan-of-action-and-milestones"
+	case Mapping:
+		return "mapping-collection"
 	}
 	return ""
 }
 
-func (k Kind) collection() string { return string(k) + "_documents" }
+// collection is the kind's list path under /api/v1. SPARC names the four
+// document kinds `<kind>_documents`; mappings have their own resource.
+func (k Kind) collection() string {
+	if k == Mapping {
+		return "control_mappings"
+	}
+	return string(k) + "_documents"
+}
 
 // Limits. A list longer than maxPages pages, or a document larger than the
 // cap, is refused rather than read without bound.

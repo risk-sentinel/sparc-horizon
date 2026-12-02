@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/risk-sentinel/sparc-horizon/internal/keys"
 	"github.com/risk-sentinel/sparc-horizon/internal/tree"
@@ -16,7 +17,8 @@ import (
 
 // nistAsSPARC serves NIST's example chain the way SPARC serves documents: the
 // SSP carries SPARC's `node-type: system` and `parent-uuid`, every document is
-// behind the list and export routes, over TLS, with a Bearer token.
+// behind the list and export routes, over TLS, with a Bearer token. SPARC's
+// KSI crosswalk is served beside them, as SPARC serves its mappings.
 func nistAsSPARC(t *testing.T, boundary string) *fakeSPARC {
 	t.Helper()
 	nist := os.DirFS("../oscal/testdata/nist")
@@ -45,6 +47,7 @@ func nistAsSPARC(t *testing.T, boundary string) *fakeSPARC {
 	f.add(SAP, "ifa", read("ifa_assessment-plan.json"))
 	f.add(SAR, "ifa", read("ifa_assessment-results.json"))
 	f.add(POAM, "ifa", read("ifa_plan-of-action-and-milestones.json"))
+	f.add(Mapping, "ksi-crosswalk", readMapping(t))
 	return f
 }
 
@@ -65,8 +68,8 @@ func TestPulledDocumentsAreWhatTheMockServes(t *testing.T) {
 	if code := Pull(context.Background(), c, out, &log); code != 0 {
 		t.Fatalf("first pull exited %d: %s", code, log.String())
 	}
-	if f.sent != 4 {
-		t.Fatalf("first pull transferred %d bodies, want 4", f.sent)
+	if f.sent != 5 {
+		t.Fatalf("first pull transferred %d bodies, want 5", f.sent)
 	}
 
 	set, err := view.LoadFS(os.DirFS(out))
@@ -89,10 +92,68 @@ func TestPulledDocumentsAreWhatTheMockServes(t *testing.T) {
 	if code := Pull(context.Background(), c, out, &log); code != 0 {
 		t.Fatalf("second pull exited %d: %s", code, log.String())
 	}
-	if f.sent != 4 || f.notMod != 4 {
-		t.Fatalf("second pull: %d bodies sent in total, %d 304s; want 4 and 4", f.sent, f.notMod)
+	if f.sent != 5 || f.notMod != 5 {
+		t.Fatalf("second pull: %d bodies sent in total, %d 304s; want 5 and 5", f.sent, f.notMod)
 	}
-	if strings.Count(log.String(), "0 transferred, 1 unchanged") != 4 {
-		t.Errorf("second pull's log does not show four unchanged documents:\n%s", log.String())
+	if strings.Count(log.String(), "0 transferred, 1 unchanged") != 5 {
+		t.Errorf("second pull's log does not show five unchanged documents:\n%s", log.String())
+	}
+}
+
+// #127: the mock reads nothing from a mapping yet, so a pulled folder holding
+// SPARC's crosswalk must serve exactly what the same folder without it serves.
+// Otherwise pulling mappings would change the HUD before the KSI axis exists.
+func TestAPulledMappingChangesNothingTheMockServes(t *testing.T) {
+	const boundary = "6a1d2f8e-3c5b-4e7a-9f10-2b3c4d5e6f70"
+	c, _ := start(t, nistAsSPARC(t, boundary))
+	out := t.TempDir() + "/oscal"
+	var log bytes.Buffer
+	if code := Pull(context.Background(), c, out, &log); code != 0 {
+		t.Fatalf("pull exited %d: %s", code, log.String())
+	}
+	const mapping = "mapping-ksi-crosswalk.json"
+	if _, err := os.Stat(out + "/" + mapping); err != nil {
+		t.Fatalf("the mapping was not written: %v", err)
+	}
+	without := t.TempDir() + "/without"
+	if err := os.CopyFS(without, os.DirFS(out)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(without + "/" + mapping); err != nil {
+		t.Fatal(err)
+	}
+
+	served := func(dir string) string {
+		t.Helper()
+		set, err := view.LoadFS(os.DirFS(dir))
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, err := view.New(set, view.Options{RoleAliases: map[string]tree.Role{"owner": tree.SystemOwner}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ps := v.Personas()
+		if len(ps) != 1 {
+			t.Fatalf("personas %+v, want one", ps)
+		}
+		heat, ok := v.Heat(ps[0].PartyUUID, boundary, time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC))
+		if !ok {
+			t.Fatal("no heat for the boundary")
+		}
+		b, err := json.Marshal(map[string]any{
+			"tree": v.Tree(), "heat": heat, "personas": ps, "problems": v.Problems(), "summary": v.Summary(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	with, base := served(out), served(without)
+	if with != base {
+		t.Fatalf("a mapping in the folder changed what the mock serves:\nwith:    %s\nwithout: %s", with, base)
+	}
+	if !strings.Contains(base, `"rows":[{`) {
+		t.Fatalf("the heat has no rows, so the comparison proves nothing: %s", base)
 	}
 }

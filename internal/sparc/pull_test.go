@@ -55,12 +55,12 @@ func ls(t *testing.T, dir string) string {
 
 func TestPullWritesEachKindUnderTheMockNames(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "oscal")
-	f := fetcherWith(map[Kind][]string{SSP: {"alpha"}, SAR: {"alpha-sar"}, POAM: {"7"}})
+	f := fetcherWith(map[Kind][]string{SSP: {"alpha"}, SAR: {"alpha-sar"}, POAM: {"7"}, Mapping: {"ksi"}})
 	var log bytes.Buffer
 	if code := Pull(context.Background(), f, out, &log); code != 0 {
 		t.Fatalf("exit %d: %s", code, log.String())
 	}
-	if got := ls(t, out); got != ".sparcpull poam-7.json sar-alpha-sar.json ssp-alpha.json" {
+	if got := ls(t, out); got != ".sparcpull mapping-ksi.json poam-7.json sar-alpha-sar.json ssp-alpha.json" {
 		t.Fatalf("wrote %q", got)
 	}
 	st, _ := os.Stat(out)
@@ -102,6 +102,20 @@ func TestACleanRunRemovesWhatSPARCNoLongerLists(t *testing.T) {
 	}
 	if !strings.Contains(log.String(), "removed ssp-b.json") {
 		t.Errorf("the removal was not reported: %s", log.String())
+	}
+}
+
+// A mapping SPARC stops listing goes the way a document does: pruning keys
+// off Kinds, so the mapping- prefix is sparcpull's own.
+func TestACleanRunRemovesAMappingSPARCNoLongerLists(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "o")
+	var log bytes.Buffer
+	Pull(context.Background(), fetcherWith(map[Kind][]string{Mapping: {"ksi", "rev4-rev5"}}), out, &log)
+	if code := Pull(context.Background(), fetcherWith(map[Kind][]string{Mapping: {"ksi"}}), out, &log); code != 0 {
+		t.Fatalf("exit %d: %s", code, log.String())
+	}
+	if got := ls(t, out); got != ".sparcpull mapping-ksi.json" {
+		t.Fatalf("after pruning: %q", got)
 	}
 }
 

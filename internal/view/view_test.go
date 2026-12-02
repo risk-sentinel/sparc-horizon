@@ -150,6 +150,29 @@ func TestLoadReportsAndCounts(t *testing.T) {
 	}
 }
 
+// A model this package does not read is kept as bytes and not decoded, so
+// go-oscal's types cannot turn a valid document into a problem. SPARC's
+// mapping export is the case that showed it (#127): `mappings` is an array,
+// which the schema allows and go-oscal's types refuse. The SSP's version is
+// still checked first, so a mapping in an unsupported version is reported.
+func TestAModelTheViewDoesNotReadIsKeptUndecoded(t *testing.T) {
+	mapping, err := os.ReadFile("../sparc/testdata/sparc-ksi-crosswalk.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	future := strings.Replace(string(mapping), `"oscal-version": "1.2.1"`, `"oscal-version": "9.9.9"`, 1)
+	set := LoadFiles(map[string][]byte{"mapping.json": mapping, "future-mapping.json": []byte(future)})
+	if len(set.Docs) != 1 || set.Docs[0].Model != "mapping-collection" || string(set.Docs[0].Bytes) != string(mapping) {
+		t.Fatalf("docs %+v, want the one mapping kept with its bytes", set.Docs)
+	}
+	if len(set.Problems) != 1 || set.Problems[0].Path != "future-mapping.json" {
+		t.Fatalf("problems %+v, want only the unsupported version", set.Problems)
+	}
+	if set.Docs[0].UUID() != "" {
+		t.Errorf("an undecoded document claimed uuid %q, so the linker could resolve to it", set.Docs[0].UUID())
+	}
+}
+
 // Heat over a node the party cannot see, or a node with no rows, is refused.
 func TestRefusals(t *testing.T) {
 	v := load(t, "../../fixtures", Options{})

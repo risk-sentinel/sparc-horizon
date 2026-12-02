@@ -6,21 +6,21 @@
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
-    "node": ">=22.18"
+    "node": ">=24"
   },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint --max-warnings 0 .",
-    "test": "node --test --experimental-test-coverage --test-coverage-include=src/model.ts --test-coverage-include=src/api.ts --test-coverage-lines=90 --test-coverage-branches=85 --test-coverage-functions=90 src/*.test.ts",
+    "test": "node --test --test-reporter=tap --experimental-test-coverage --test-coverage-include=src/model.ts --test-coverage-include=src/api.ts --test-coverage-lines=90 --test-coverage-branches=85 --test-coverage-functions=90 src/*.test.ts",
     "e2e": "playwright test"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
-    "@types/node": "22.20.5",
+    "@types/node": "24.19.4",
     "eslint": "10.16.0",
     "playwright-core": "1.65.1",
     "typescript": "6.0.3",

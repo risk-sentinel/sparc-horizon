@@ -38,7 +38,7 @@ docker build -t sparc-horizon:dev .
 docker run --rm -p 8080:8080 sparc-horizon:dev
 ```
 
-**Or from source** (Go 1.27 and Node 22.18 or later):
+**Or from source** (Go 1.27 and Node 24 or later):
 
 ```bash
 (cd web && npm ci --ignore-scripts && npm run build)

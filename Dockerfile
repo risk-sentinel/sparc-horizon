@@ -7,8 +7,8 @@
 # and re-measure with the scanners.
 #   golang 1.27.4    (matches ci.yml's go-version line)
 #   ubi10/ubi 10.3   (builder for the runtime root filesystem, never shipped)
-#   ubi10/nodejs-22-minimal 10.3-1793848662, Node 22.23.2 (builds web/, never shipped)
-ARG NODE_IMAGE=registry.access.redhat.com/ubi10/nodejs-22-minimal@sha256:ea24e8ec875b6353d2d3942214a01dad62528a37823e92094a9019a5c058ee5f
+#   ubi10/nodejs-24-minimal 10.3-1796104840, Node 24.22.3 (builds web/, never shipped)
+ARG NODE_IMAGE=registry.access.redhat.com/ubi10/nodejs-24-minimal@sha256:ec698afc010b394f4fd4f4dbf0ee483a2e997b50e5a8e2e5b25cf970204335cd
 ARG GO_IMAGE=golang@sha256:fe517acaa580cc7915457080f850c37e618b3c1e750f98b58fc6429b605147a1
 ARG UBI_BUILDER=registry.access.redhat.com/ubi10/ubi@sha256:73ea54bfbfb586075bd3d45df6483a7f68875233c8cc7cebcf9b2bb42306c308
 

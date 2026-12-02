@@ -53,7 +53,7 @@ docker run --rm -p 8080:8080 sparc-horizon:dev
 curl -s -H 'X-Horizon-Persona: so-ods-portal' http://localhost:8080/v1/tree
 ```
 
-**3. From source** (Go 1.27, Node 22.18+). The same server without the image, for changing it:
+**3. From source** (Go 1.27, Node 24+). The same server without the image, for changing it:
 
 ```bash
 (cd web && npm ci --ignore-scripts && npm run build)

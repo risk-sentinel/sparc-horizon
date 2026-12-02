@@ -3,7 +3,7 @@
 ## Container
 
 ```dockerfile
-FROM registry.access.redhat.com/ubi10/nodejs-22-minimal AS web
+FROM registry.access.redhat.com/ubi10/nodejs-24-minimal AS web
 WORKDIR /opt/app-root/src
 COPY web/ .
 RUN npm ci --ignore-scripts && npm run build

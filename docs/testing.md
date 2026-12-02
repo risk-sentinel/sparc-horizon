@@ -314,9 +314,9 @@ carry `target.target-id` (for example `ac-2_obj`) and `related-observations` wit
 
 ## 8. Pull from a SPARC instance
 
-`sparcpull` copies one SPARC instance's SSPs, assessment plans, assessment results and POA&Ms into a
-folder, as the validated OSCAL that SPARC's `/api/v1` exports (#124). That folder is section 7's
-`-dir`.
+`sparcpull` copies one SPARC instance's SSPs, assessment plans, assessment results, POA&Ms and
+mapping collections into a folder, as the validated OSCAL that SPARC's `/api/v1` exports (#124,
+#127). That folder is section 7's `-dir`.
 
 You need a SPARC API token, which a SPARC administrator issues to a service account (`sparc_…`), or
 an OIDC token if your SPARC runs in `oidc` or `hybrid` mode. The documents you get are the ones
@@ -333,10 +333,11 @@ a live SPARC.** #124 measured it against a TLS server that implements SPARC's AP
 SPARC's source (`internal/sparc/e2e_test.go`), so a difference here is worth reporting.
 
 ```text
-ssp  3 listed, 3 transferred, 0 unchanged (304)
-sap  3 listed, 3 transferred, 0 unchanged (304)
-sar  3 listed, 3 transferred, 0 unchanged (304)
-poam 4 listed, 4 transferred, 0 unchanged (304)
+ssp     3 listed, 3 transferred, 0 unchanged (304)
+sap     3 listed, 3 transferred, 0 unchanged (304)
+sar     3 listed, 3 transferred, 0 unchanged (304)
+poam    4 listed, 4 transferred, 0 unchanged (304)
+mapping 6 listed, 6 transferred, 0 unchanged (304)
 ```
 
 Then serve `my-oscal` exactly as in section 7. On Linux, add `--user "$(id -u):$(id -g)"` to
@@ -354,6 +355,7 @@ What to expect:
 | A document SPARC refuses to export (`does not conform to the OSCAL schema`) is reported by name and the run exits 1 | `sparcpull` asks only for schema-validated OSCAL. Fix the document in SPARC; it never asks for the unvalidated copy |
 | The first run marks the folder (`.sparcpull`). A later run refuses a folder that holds anything without the mark | A clean run removes documents SPARC no longer lists, so it must never prune a folder you made |
 | A run with any failure writes what succeeded and removes nothing | A partial pull should not delete the last good copy |
+| Mapping collections are written as `mapping-<slug>.json`, and the mock serves the same tree and heat with or without them | SPARC's crosswalks are pulled for the KSI column axis, which does not exist yet (P2). Until it does, the mock keeps them and reads nothing from them |
 | The boundary node's id is SPARC's boundary uuid, not the SSP document's | SPARC exports one SSP per boundary with `node-type: system` and `parent-uuid` naming the boundary. That uuid is stable when the SSP is revised, so links and persona node ids stay put |
 
 `sparcpull` fetches; it does not ingest. It verifies no signature, so what it writes is input for

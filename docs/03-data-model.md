@@ -47,11 +47,23 @@ in the documents — see [`docs/07-security.md`](07-security.md) — because a d
 privilege grant, and reading a role from an admin table makes authorization unreviewable after the
 fact.
 
-**Open**: the OSCAL export is reachable over `/api/v1` for `cdef_documents` only
-(`?format=oscal`). SSP, SAP, SAR and POA&M have the export services but no API surface — their
-`/export` returns SPARC's internal shape. Filed as
-[`sparc#1181`](https://github.com/risk-sentinel/sparc/issues/1181). Until it lands, Horizon reads
-OSCAL from fixtures rather than from an instance.
+~~**Open**: the OSCAL export is reachable over `/api/v1` for `cdef_documents` only.~~ **Resolved:**
+[`sparc#1181`](https://github.com/risk-sentinel/sparc/issues/1181) closed on 2026-09-30, and SSP,
+SAP, SAR and POA&M export OSCAL over `/api/v1`. `sparcpull` reads them that way (#124). This
+paragraph was left open when #124 landed and was corrected in #127.
+
+**Mapping documents, and how P2 will find the KSI crosswalk (#127).** SPARC serves its crosswalks
+as OSCAL `mapping-collection` documents at `/api/v1/control_mappings/:id/export`, and `sparcpull`
+stores every one as `mapping-<slug>.json`. Nothing selects among them yet. The KSI column axis (P2)
+needs FedRAMP's crosswalk from each Key Security Indicator to 800-53 Rev 5, which SPARC rebuilds
+from the vendored FedRAMP rules on every KSI import. A mapping export names its two catalogs only by
+back-matter **title**, with uuids derived from the mapping's own id, so there is no catalog uuid to
+join on. The crosswalk's own title is fixed, though: SPARC's `MAPPING_NAME`,
+`FedRAMP 20x KSI to NIST SP 800-53 Rev 5`. P2 selects by that `metadata.title`. That is a string
+match rather than an OSCAL join. It is accepted because SPARC keys the crosswalk the same way: each
+KSI import finds the mapping by that name and rebuilds its entries. P2 also reads the mapping without `go-oscal`'s `MappingCollection` type, which
+cannot decode SPARC's export
+([`docs/dev/go-oscal-mapping-collection-mappings.md`](dev/go-oscal-mapping-collection-mappings.md)).
 
 ## Namespace contract
 

@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-11-22 (#128). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-02 (#127). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,26 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-02 — #127 — `feature/127_sparc_mappings`
+
+**In flight:** nothing unpushed once this PR is open. Owner: review and merge.
+
+**Re-checked before code (owner's condition for approval):** the plan was read at `sparc` `e66d83fa`. `main` had moved to `668c56e0` with #1390's FedRAMP package work: per-boundary FedRAMP profile, rule and KSI statements, SDR, package overview, significant changes and incidents, ongoing reports. None of it touches `control_mappings`, the export helper, `MAPPING_NAME`, `rebuild_crosswalk` or the vendored rules. The new statements read KSI controls from the same vendored rules file as the crosswalk, so SPARC still has one KSI→800-53 source. Read from a scratch clone, not `../sparc`.
+
+**Found by the measurement, not by reading:**
+- **The plan's premise was wrong.** It said `internal/view` already skips models it does not read. It decoded every model. The "same tree and heat" test failed on one extra problem: go-oscal cannot decode SPARC's mapping export, because it types `mappings` as one object where the schema also allows an array. v0.7.3 (2026-11-30) has the same type. The view now decodes only the five models it reads. Written up with a reproducer in `docs/dev/go-oscal-mapping-collection-mappings.md`; unfiled, the owner's call.
+- **The fake SPARC agrees with itself.** It builds paths with the client's own `collection()`, so a wrong mapping path would pass every existing test. `TestEveryKindIsReadFromSPARCsOwnRoute` writes the five paths out from SPARC's `routes.rb`.
+- **A reproducer that used `go get @version` without checking the result** ran v0.7.3 for both versions. Pinned with `go mod edit -require`, and the `go.mod` line printed beside each run.
+
+**Alternatives rejected:**
+- Upgrading go-oscal to fix the decode. v0.7.3 is unfixed.
+- Decoding mappings into a local type now. P2 reads them; this pull only stores them.
+- Mirroring the `docs/03` paragraph into `demo/full-plan.html`. It does not carry #124's `docs/03` prose either, and the demos are throwaway (P3).
+
+**Next:** a run of `sparcpull` against a live SPARC; then the orphan report.
 
 ---
 

@@ -48,6 +48,9 @@ const (
 	modelCDef = "component-definition"
 )
 
+// readModels are the models decoded into go-oscal's types.
+var readModels = []string{modelSSP, modelAP, modelAR, modelPOAM, modelCDef}
+
 // MaxDocumentBytes caps one file. A larger one is reported and skipped rather
 // than read, because the mock reads documents a tester supplies.
 const MaxDocumentBytes = 64 << 20
@@ -167,10 +170,19 @@ func (s *Set) add(p string, b []byte) {
 		s.Problems = append(s.Problems, Problem{p, fmt.Sprintf("OSCAL %s is not one of %v; skipped", version, hoscal.SupportedVersions)})
 		return
 	}
+	doc := &Document{Path: p, Model: model, Version: version, Bytes: b}
+	// Only the models this package reads are decoded; any other OSCAL model is
+	// kept as bytes. Decoding one would only test go-oscal's types, and they
+	// refuse valid documents: v0.7.2 and v0.7.3 type mapping-collection's
+	// `mappings` as one object where the schema also allows an array, which is
+	// what SPARC exports (#127, docs/dev/go-oscal-mapping-collection-mappings.md).
+	if !slices.Contains(readModels, model) {
+		s.Docs = append(s.Docs, doc)
+		return
+	}
 	// Decoded into the 1.2.3 types whatever the version declared. The fields
 	// this package reads are unchanged across 1.1.2–1.2.3;
 	// docs/dev/go-oscal-local-definitions.md records what the types drop.
-	doc := &Document{Path: p, Model: model, Version: version, Bytes: b}
 	if err := json.Unmarshal(b, &doc.Doc); err != nil {
 		s.Problems = append(s.Problems, Problem{p, "does not decode: " + err.Error()})
 		return

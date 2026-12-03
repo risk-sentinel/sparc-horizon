@@ -1,10 +1,13 @@
 package grants
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"strings"
 	"testing"
+
+	oscal "github.com/defenseunicorns/go-oscal/src/types/oscal-1-2-3"
 )
 
 const fixture = "../../fixtures/oscal/ssp-bgm-grants.json"
@@ -55,8 +58,22 @@ func TestReadReturnsEveryGrantTheFixtureDeclares(t *testing.T) {
 			t.Errorf("missing %+v", g)
 		}
 	}
-	if s.Len() != 3 {
-		t.Errorf("%d grants, want 3", s.Len())
+	// Three from responsible-parties, and the system owner again at each of
+	// the three components whose responsible-roles name them (#166).
+	if s.Len() != 6 {
+		t.Errorf("%d grants, want 6", s.Len())
+	}
+	n := 0
+	for g := range s.grants {
+		if g.Component != "" {
+			n++
+			if g.Role != "system-owner" || g.Party != "ca3593e0-7813-5676-a0ee-012cc44e8fb8" {
+				t.Errorf("component grant %+v", g)
+			}
+		}
+	}
+	if n != 3 {
+		t.Errorf("%d component grants, want 3", n)
 	}
 	if s.names["ca3593e0-7813-5676-a0ee-012cc44e8fb8"] == "" {
 		t.Error("the system owner's party name was not read")
@@ -173,12 +190,18 @@ func TestAPartyWhoseExternalIDsChangeIsRepointed(t *testing.T) {
 	ssp := withExternalID(t, fixtureSSP(t), so, "alice")
 	moved := withExternalID(t, fixtureSSP(t), so, "mallory")
 	got := Diff(mustRead(t, ssp), mustRead(t, moved))
-	if len(got) != 1 || got[0].Op != Repointed || got[0].Party != so || got[0].Role != "system-owner" || got[0].Name == "" {
-		t.Fatalf("changes %+v, want the system owner repointed", got)
+	// The system owner's four grants: the boundary's, and one per component.
+	if len(got) != 4 {
+		t.Fatalf("changes %+v, want the system owner's 4 grants repointed", got)
+	}
+	for _, c := range got {
+		if c.Op != Repointed || c.Party != so || c.Role != "system-owner" || c.Name == "" {
+			t.Errorf("change %+v", c)
+		}
 	}
 	// Gaining external-ids for the first time is a repoint too: before, no
 	// signed-in user held the role.
-	if got := Diff(mustRead(t, fixtureSSP(t)), mustRead(t, ssp)); len(got) != 1 || got[0].Op != Repointed {
+	if got := Diff(mustRead(t, fixtureSSP(t)), mustRead(t, ssp)); len(got) != 4 || got[0].Op != Repointed {
 		t.Errorf("first external-ids: %+v", got)
 	}
 	// The same external-ids are no change.
@@ -221,5 +244,112 @@ func TestReorderedExternalIDsAreNotARepoint(t *testing.T) {
 	}
 	if got := Diff(mustRead(t, two("alice", "alice-admin")), mustRead(t, two("alice-admin", "alice"))); len(got) != 0 {
 		t.Errorf("a reorder reported %+v", got)
+	}
+}
+
+// #166: grants a component's responsible-roles declares.
+
+const (
+	compApp = "1e0d3586-ddd0-59bd-97f9-19eaad9c6aea"
+	soParty = "ca3593e0-7813-5676-a0ee-012cc44e8fb8"
+	isso    = "2ee39e09-fc22-50f9-ad38-ff397563e967"
+)
+
+// editSSP decodes the fixture, applies edit, and encodes it again.
+func editSSP(t *testing.T, edit func(*oscal.SystemSecurityPlan)) string {
+	t.Helper()
+	var doc oscal.OscalCompleteSchema
+	if err := json.Unmarshal([]byte(fixtureSSP(t)), &doc); err != nil {
+		t.Fatal(err)
+	}
+	edit(doc.SystemSecurityPlan)
+	b, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func component(t *testing.T, ssp *oscal.SystemSecurityPlan, id string) *oscal.SystemComponent {
+	t.Helper()
+	for i := range ssp.SystemImplementation.Components {
+		if c := &ssp.SystemImplementation.Components[i]; c.UUID == id {
+			return c
+		}
+	}
+	t.Fatalf("component %s is not in the fixture", id)
+	return nil
+}
+
+func TestAComponentsOwnerChangedIsReportedAtThatComponent(t *testing.T) {
+	before := mustRead(t, fixtureSSP(t))
+	after := mustRead(t, editSSP(t, func(s *oscal.SystemSecurityPlan) {
+		(*component(t, s, compApp).ResponsibleRoles)[0].PartyUuids = &[]string{isso}
+	}))
+	got := Diff(before, after)
+	want := []Change{
+		{Op: Removed, Grant: Grant{Role: "system-owner", Party: soParty, Component: compApp}},
+		{Op: Added, Grant: Grant{Role: "system-owner", Party: isso, Component: compApp}},
+	}
+	if len(got) != 2 {
+		t.Fatalf("changes %+v", got)
+	}
+	for i := range want {
+		if got[i].Op != want[i].Op || got[i].Grant != want[i].Grant || got[i].Name == "" {
+			t.Errorf("change %d: %+v, want %+v, named", i, got[i], want[i])
+		}
+	}
+}
+
+func TestAComponentRoleWidenedToAnotherPartyIsAdded(t *testing.T) {
+	got := Diff(mustRead(t, fixtureSSP(t)), mustRead(t, editSSP(t, func(s *oscal.SystemSecurityPlan) {
+		(*component(t, s, compApp).ResponsibleRoles)[0].PartyUuids = &[]string{soParty, isso}
+	})))
+	if len(got) != 1 || got[0].Op != Added || got[0].Party != isso || got[0].Component != compApp {
+		t.Errorf("changes %+v", got)
+	}
+}
+
+func TestARemovedComponentTakesItsGrants(t *testing.T) {
+	got := Diff(mustRead(t, fixtureSSP(t)), mustRead(t, editSSP(t, func(s *oscal.SystemSecurityPlan) {
+		cs := s.SystemImplementation.Components
+		for i := range cs {
+			if cs[i].UUID == compApp {
+				s.SystemImplementation.Components = append(cs[:i:i], cs[i+1:]...)
+				return
+			}
+		}
+	})))
+	if len(got) != 1 || got[0].Op != Removed || got[0].Component != compApp {
+		t.Errorf("changes %+v", got)
+	}
+}
+
+// A component role naming no one grants nothing; it is valid OSCAL, so it is
+// not refused. Here the change is one grant removed, and no error.
+func TestAComponentRoleNamingNoOneGrantsNothing(t *testing.T) {
+	after, err := Read([]byte(editSSP(t, func(s *oscal.SystemSecurityPlan) {
+		(*component(t, s, compApp).ResponsibleRoles)[0].PartyUuids = nil
+	})))
+	if err != nil {
+		t.Fatalf("a role naming no one was refused: %v", err)
+	}
+	got := Diff(mustRead(t, fixtureSSP(t)), after)
+	if len(got) != 1 || got[0].Op != Removed || got[0].Component != compApp {
+		t.Errorf("changes %+v", got)
+	}
+}
+
+func TestAComponentRoleThatCannotBeReadIsRefused(t *testing.T) {
+	for name, edit := range map[string]func(*oscal.ResponsibleRole){
+		"empty party-uuid": func(r *oscal.ResponsibleRole) { r.PartyUuids = &[]string{""} },
+		"empty role-id":    func(r *oscal.ResponsibleRole) { r.RoleId = "" },
+	} {
+		body := editSSP(t, func(s *oscal.SystemSecurityPlan) {
+			edit(&(*component(t, s, compApp).ResponsibleRoles)[0])
+		})
+		if _, err := Read([]byte(body)); err == nil {
+			t.Errorf("%s: read without error", name)
+		}
 	}
 }

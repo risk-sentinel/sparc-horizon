@@ -200,7 +200,7 @@ func TestAFirstPullReportsEveryGrantAsAdded(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, log)
 	}
 	lines := grantLines(log)
-	if len(lines) != 3 || !strings.Contains(log, "3 grant change(s)") {
+	if len(lines) != 6 || !strings.Contains(log, "6 grant change(s)") {
 		t.Fatalf("grant lines %q\n%s", lines, log)
 	}
 	for _, l := range lines {
@@ -250,7 +250,7 @@ func TestAPrunedSSPReportsItsGrantsRemoved(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, log)
 	}
 	lines := grantLines(log)
-	if len(lines) != 3 {
+	if len(lines) != 6 {
 		t.Fatalf("grant lines %q", lines)
 	}
 	for _, l := range lines {
@@ -321,7 +321,10 @@ func TestARepointedPartyIsReported(t *testing.T) {
 	pullBodies(t, out, map[string]string{"bgm": idFor("alice")})
 	code, log := pullBodies(t, out, map[string]string{"bgm": idFor("mallory")})
 	lines := grantLines(log)
-	if code != 0 || len(lines) != 1 || !strings.HasPrefix(lines[0], "grant repointed ssp-bgm.json system-owner ca3593e0-7813-5676-a0ee-012cc44e8fb8 \"") {
+	if code != 0 || len(lines) != 4 || !strings.HasPrefix(lines[0], "grant repointed ssp-bgm.json system-owner ca3593e0-7813-5676-a0ee-012cc44e8fb8 \"") {
 		t.Errorf("exit %d, lines %q", code, lines)
+	}
+	if !strings.HasSuffix(lines[1], " at component 1e0d3586-ddd0-59bd-97f9-19eaad9c6aea") {
+		t.Errorf("a component grant's line does not name its component: %q", lines[1])
 	}
 }

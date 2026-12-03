@@ -200,7 +200,11 @@ func (p *puller) reportGrants() {
 		if g.Name != "" {
 			name = fmt.Sprintf(" %q", g.Name)
 		}
-		_, _ = fmt.Fprintf(p.log, "grant %-7s %s %s %s%s\n", g.Op, g.file, g.Role, g.Party, name)
+		at := ""
+		if g.Component != "" {
+			at = " at component " + g.Component
+		}
+		_, _ = fmt.Fprintf(p.log, "grant %-7s %s %s %s%s%s\n", g.Op, g.file, g.Role, g.Party, name, at)
 	}
 	_, _ = fmt.Fprintf(p.log, "%d grant change(s)\n", len(p.grants))
 }

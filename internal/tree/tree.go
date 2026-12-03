@@ -92,6 +92,12 @@ const (
 	FindingImplicitFederation = "implicit-federation"
 )
 
+// Informational reports whether a finding kind records how the tree was built
+// rather than something wrong with the documents. Only
+// FindingImplicitFederation is: a lone organization placed under
+// LocalFederation is the common case outside the SPARC estate (#149).
+func Informational(kind string) bool { return kind == FindingImplicitFederation }
+
 // LocalFederation is the root an organization is placed under when its SSP
 // names no federation, which is the common case outside the SPARC estate: one
 // organization party, a member of nothing. Its UUID is derived, not random, so

@@ -120,7 +120,7 @@ func (as *assessor) result(d *Document, r oscal.Result) {
 	for _, f := range deref(r.Findings) {
 		control := controlOfTarget(f.Target)
 		if control == "" {
-			as.set.note(d.Path, "finding %s has no target-id; skipped", f.UUID)
+			as.set.note(StageAssess, d.Path, "finding %s has no target-id; skipped", f.UUID)
 			continue
 		}
 		related := as.observations(d, f, obs)
@@ -144,7 +144,7 @@ func (as *assessor) observations(d *Document, f oscal.Finding, obs map[string]os
 	for _, ro := range deref(f.RelatedObservations) {
 		o, ok := obs[ro.ObservationUuid]
 		if !ok {
-			as.set.note(d.Path, "finding %s names observation %s, which its result does not carry", f.UUID, ro.ObservationUuid)
+			as.set.note(StageAssess, d.Path, "finding %s names observation %s, which its result does not carry", f.UUID, ro.ObservationUuid)
 			continue
 		}
 		out = append(out, o)

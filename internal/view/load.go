@@ -90,9 +90,27 @@ func (d *Document) stem() string {
 
 // Problem is something in the set that could not be read or joined.
 type Problem struct {
-	Path   string `json:"path"`
+	Path string `json:"path"`
+	// Stage is where it surfaced: StageLoad, StageLink, StageAssess or
+	// StageTree.
+	Stage string `json:"stage"`
+	// Kind is the tree.Finding kind for a StageTree problem, so a caller can
+	// filter on it without matching prose (#149). Empty for other stages.
+	Kind   string `json:"kind,omitempty"`
 	Detail string `json:"detail"`
 }
+
+// Problem stages, in the order a set is read.
+const (
+	// StageLoad: the file could not be read as a supported OSCAL document.
+	StageLoad = "load"
+	// StageLink: a document could not be placed, or was placed by a fallback.
+	StageLink = "link"
+	// StageAssess: part of an assessment result could not be read.
+	StageAssess = "assess"
+	// StageTree: the tree builder reported a join failure (tree.Finding).
+	StageTree = "tree"
+)
 
 // Set is every OSCAL document under one root.
 type Set struct {
@@ -120,7 +138,7 @@ func LoadFS(fsys fs.FS) (*Set, error) {
 			return err
 		}
 		if info.Size() > MaxDocumentBytes {
-			set.Problems = append(set.Problems, Problem{p, fmt.Sprintf("%d bytes, over the %d cap; skipped", info.Size(), MaxDocumentBytes)})
+			set.note(StageLoad, p, "%d bytes, over the %d cap; skipped", info.Size(), MaxDocumentBytes)
 			return nil
 		}
 		b, err := fs.ReadFile(fsys, p)
@@ -163,11 +181,11 @@ func (s *Set) add(p string, b []byte) {
 	}
 	version, err := hoscal.Version(b)
 	if err != nil {
-		s.Problems = append(s.Problems, Problem{p, err.Error()})
+		s.note(StageLoad, p, "%s", err)
 		return
 	}
 	if !slices.Contains(hoscal.SupportedVersions, version) {
-		s.Problems = append(s.Problems, Problem{p, fmt.Sprintf("OSCAL %s is not one of %v; skipped", version, hoscal.SupportedVersions)})
+		s.note(StageLoad, p, "OSCAL %s is not one of %v; skipped", version, hoscal.SupportedVersions)
 		return
 	}
 	doc := &Document{Path: p, Model: model, Version: version, Bytes: b}
@@ -184,7 +202,7 @@ func (s *Set) add(p string, b []byte) {
 	// this package reads are unchanged across 1.1.2–1.2.3;
 	// docs/dev/go-oscal-local-definitions.md records what the types drop.
 	if err := json.Unmarshal(b, &doc.Doc); err != nil {
-		s.Problems = append(s.Problems, Problem{p, "does not decode: " + err.Error()})
+		s.note(StageLoad, p, "does not decode: %s", err)
 		return
 	}
 	s.Docs = append(s.Docs, doc)
@@ -200,6 +218,6 @@ func (s *Set) ofModel(model string) []*Document {
 	return out
 }
 
-func (s *Set) note(p, format string, args ...any) {
-	s.Problems = append(s.Problems, Problem{p, fmt.Sprintf(format, args...)})
+func (s *Set) note(stage, p, format string, args ...any) {
+	s.Problems = append(s.Problems, Problem{Path: p, Stage: stage, Detail: fmt.Sprintf(format, args...)})
 }

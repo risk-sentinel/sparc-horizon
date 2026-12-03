@@ -361,6 +361,39 @@ What to expect:
 `sparcpull` fetches; it does not ingest. It verifies no signature, so what it writes is input for
 the local mock, the same standing as a folder you assembled by hand.
 
+### Check what joined
+
+`treereport` lists what in a folder did not read or join, without starting the mock (#149). It
+reads the folder exactly as `mockserver -dir` does, takes the same `-role-alias` flags, and writes
+nothing into the folder.
+
+```bash
+go run ./cmd/treereport my-oscal           # a table; -json for a script
+```
+
+NIST's example set (`internal/oscal/testdata/nist`, with `-role-alias owner=system-owner`) reports
+this, measured:
+
+```text
+STAGE  KIND                 SOURCE                                  DETAIL
+tree   implicit-federation  ifa_ssp-example.json                    organization 3a675986-… names no federation; placed under "Local federation"
+tree   unknown-role         ifa_ssp-example.json                    role-id "developer" is not one the contract enumerates
+…
+link   -                    ifa_plan-of-action-and-milestones.json  placed in ifa_ssp-example.json by system-id
+5 tree finding(s), 4 other problem(s); 8 count against the folder
+```
+
+| Column or status | Meaning |
+|---|---|
+| `STAGE` `load` | The file is not readable OSCAL in a supported version. It is skipped |
+| `STAGE` `link` | A document was placed in an SSP by a fallback, or not placed at all |
+| `STAGE` `assess` | Part of an assessment result could not be read |
+| `STAGE` `tree` | The tree builder could not join something, named by `KIND`: an unknown party or role, an orphaned inventory item, a duplicate boundary or system-id, a split federation |
+| `SOURCE` | The file to open. A system-id two SSPs share names both |
+| Exit 0 | Nothing is wrong. `implicit-federation` is listed but does not count: a lone organization placed under the local federation is normal outside the SPARC estate |
+| Exit 1 | Something did not read or join |
+| Exit 2 | A usage error, or a folder with no SSP to build a tree from |
+
 ## Reporting what you find
 
 Open an issue at <https://github.com/risk-sentinel/sparc-horizon/issues> and include:

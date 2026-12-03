@@ -13,11 +13,21 @@ permissions:
 jobs:
   anonymous-pull:
     runs-on: ubuntu-latest
-    container:
-      image: risksentinel/sparc-ci-runner@sha256:309eea4b00b2f2127b33fde3ba70baf7a861819a58a788e31882af2b0462e29b  # v0.11.1
-      credentials: ${{ secrets.NO_SUCH_SECRET_147 && fromJSON(format('{{"username":{0},"password":{1}}}', toJSON(secrets.NO_SUCH_SECRET_147), toJSON(secrets.NO_SUCH_SECRET_147))) || null }}
+    container: risksentinel/sparc-ci-runner@sha256:309eea4b00b2f2127b33fde3ba70baf7a861819a58a788e31882af2b0462e29b
     steps:
       - run: node --version
+
+  anonymous-rate-limit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: What Docker Hub allows this runner anonymously
+        run: |
+          set -euo pipefail
+          tok="$(curl -fsS 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:risksentinel/sparc-ci-runner:pull' | jq -r .token)"
+          curl -fsS -o /dev/null -D - -H "Authorization: Bearer ${tok}" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json' \
+            --head https://registry-1.docker.io/v2/risksentinel/sparc-ci-runner/manifests/sha256:309eea4b00b2f2127b33fde3ba70baf7a861819a58a788e31882af2b0462e29b \
+            | grep -iE '^(ratelimit|docker-ratelimit)' || echo "no rate-limit headers: this source is not rate limited"
 
   node-mismatch-fails:
     runs-on: ubuntu-latest

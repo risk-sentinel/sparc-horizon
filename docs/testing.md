@@ -394,7 +394,7 @@ link   -                    ifa_plan-of-action-and-milestones.json  placed in if
 | `STAGE` `load` | The file is not readable OSCAL in a supported version. It is skipped |
 | `STAGE` `link` | A document was placed in an SSP by a fallback, or not placed at all |
 | `STAGE` `assess` | Part of an assessment result could not be read |
-| `STAGE` `tree` | The tree builder could not join something, named by `KIND`: an unknown party or role, an orphaned inventory item, a duplicate boundary or system-id, a split federation |
+| `STAGE` `tree` | The tree builder could not join something, named by `KIND`: an unknown party or role, a component role that names no one (`unheld-role`), an orphaned inventory item, a duplicate boundary or system-id, a split federation |
 | `STAGE` `tree`, with `-issuer` | Who a signed-in user is (#156). With `-issuer https://idp.example` (repeatable; exactly as the IdP writes it), each role holder's `external-ids` under that issuer are read: `unmapped-party` is a role holder no subject identifies, `subject-conflict` a subject two parties claim, `subject-drift` a party two SSPs declare differently. Without `-issuer`, identity is not evaluated. A SPARC export has no `external-ids` until sparc#1422, so every role holder is `unmapped-party` until then |
 | `SOURCE` | The file to open. A system-id two SSPs share names both |
 | Exit 0 | Nothing is wrong. `implicit-federation` is listed but does not count: a lone organization placed under the local federation is normal outside the SPARC estate |

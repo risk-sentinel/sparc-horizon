@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-03 (#160, #162). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-03 (#161). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -44,6 +44,18 @@ that updates out of band goes stale unnoticed, which is the failure this file ex
 
 ---
 
+## 2026-12-03 — #161 — `feature/161_system_tier_parties`
+
+**In flight:** nothing unpushed once the PR is open. Owner: review and merge. Rebased over #163 (pins), merged the same day.
+
+**Owner decision, 2026-12-03:** system-tier roles bind the parties `responsible-roles` names (the recommendation, approved as written in #161).
+
+**Measured:** the golden tree's root and findings are byte-identical; its 41 bindings keep their count, the 21 above the system tier are unchanged, and the 20 system bindings moved from the component (20 of 20) to 7 distinct people. The persona goldens in `fixtures/api/` did not change, as #161 required.
+
+**Left open:** `sparcpull`'s grant detector reads `metadata.responsible-parties` only, so a change to a component's `responsible-roles` is reported as a content edit. Logged in the threat model's ledger for the P1-exit checkpoint rather than widened here.
+
+---
+
 ## 2026-12-03 — #160, #162 — `feature/162_pins_v0_12`
 
 **In flight:** nothing unpushed once the PR is open. Owner: review and merge. **The secret-scan emit's fix is provable only on main**: the job never runs on a pull request, so its first green run is the push that merges this.
@@ -52,7 +64,7 @@ that updates out of band goes stale unnoticed, which is the failure this file ex
 
 **Found doing it:** #162 was filed over the owner's #160, which already covered the dev-sec-ops-baseline half and added what this session's draft missed. With no `profile_ref`, the evidence tools come from dev-sec-ops-baseline `main` whatever the workflow pin is, so the pin alone does not fix the shape. #162 was narrowed to the runner.
 
-**Next:** move the Go, shellcheck and actionlint jobs onto `sparc-ci-runner` v0.12.0 (not yet filed); #161.
+**Next:** move the Go, shellcheck and actionlint jobs onto `sparc-ci-runner` v0.12.0 (not yet filed).
 
 ---
 

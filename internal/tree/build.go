@@ -112,7 +112,7 @@ func (b *builder) addBoundary(ssp *oscal.SystemSecurityPlan) {
 	}
 
 	b.bindRoles(ssp, parties, org, node, src)
-	node.Children = append(node.Children, b.systems(ssp, src)...)
+	node.Children = append(node.Children, b.systems(ssp, parties, src)...)
 	org.Children = append(org.Children, node)
 }
 

@@ -90,6 +90,9 @@ const (
 	// FindingImplicitFederation is informational: an SSP named one organization
 	// and no federation above it, so the tree placed it under LocalFederation.
 	FindingImplicitFederation = "implicit-federation"
+	// FindingUnheldRole: a component declares a role in responsible-roles and
+	// names no party to hold it (#161). OSCAL allows it; it grants nothing.
+	FindingUnheldRole = "unheld-role"
 	// The three below are reported only when Options.Issuers is set, because
 	// without a trusted issuer no subject is read at all (#156).
 	//

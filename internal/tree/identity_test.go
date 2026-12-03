@@ -233,3 +233,18 @@ func TestAPartyListingItsSubjectsInAnotherOrderIsNotDrift(t *testing.T) {
 		t.Errorf("findings %+v, subjects %v", res.Findings, res.Subjects[party])
 	}
 }
+
+// #161: a person who holds a role only at a system is a role holder too, so
+// identity covers them: with no subject, they are reported.
+func TestASystemOnlyOwnerIsIdentityChecked(t *testing.T) {
+	const owner = "22222222-2222-5222-8222-222222222222"
+	ssps, _ := mapped(t)
+	ssp, comp := firstRoleComponent(t, ssps)
+	*ssp.Metadata.Parties = append(*ssp.Metadata.Parties, oscal.Party{UUID: owner, Type: "person", Name: "One-system owner"})
+	(*comp.ResponsibleRoles)[0].PartyUuids = &[]string{owner}
+	res := buildIssuers(t, ssps, testIssuer)
+	k := kinds(res)
+	if k[FindingUnmappedParty] != 1 || len(res.Findings) != 1 {
+		t.Errorf("findings %+v", res.Findings)
+	}
+}

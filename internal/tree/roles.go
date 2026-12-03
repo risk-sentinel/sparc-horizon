@@ -57,7 +57,7 @@ func (b *builder) bindRoles(ssp *oscal.SystemSecurityPlan, parties map[string]os
 // inherited platform; it is the rule. The AWS component is not inventoried
 // because it is not Horizon's system to inventory, which is exactly what makes
 // it not a node.
-func (b *builder) systems(ssp *oscal.SystemSecurityPlan, src string) []*Node {
+func (b *builder) systems(ssp *oscal.SystemSecurityPlan, parties map[string]oscal.Party, src string) []*Node {
 	impl := ssp.SystemImplementation
 	components := componentIndex(impl.Components)
 
@@ -79,7 +79,7 @@ func (b *builder) systems(ssp *oscal.SystemSecurityPlan, src string) []*Node {
 			NodeType: System,
 			Roles:    []Role{},
 		}
-		b.componentRoles(comp, node, src)
+		b.componentRoles(comp, node, parties, src)
 		out = append(out, node)
 	}
 	return out
@@ -107,7 +107,13 @@ func (b *builder) recordInventory(item oscal.InventoryItem, components map[strin
 
 // componentRoles attaches the roles the component declares. docs/03-data-model.md
 // makes component `responsible-roles` the system tier's source.
-func (b *builder) componentRoles(comp oscal.SystemComponent, node *Node, src string) {
+//
+// The role is held by the parties the entry names, exactly as responsible-parties
+// binds the tiers above (#161). Until #161 the component's own uuid was bound
+// as the holder, so a person a system named as its owner got nothing at that
+// system unless they also held the role at the boundary, and nothing reported
+// it: no one can sign in as a component.
+func (b *builder) componentRoles(comp oscal.SystemComponent, node *Node, parties map[string]oscal.Party, src string) {
 	for _, rr := range responsibleRoles(comp) {
 		role, known := b.role(rr.RoleId)
 		if !known {
@@ -116,9 +122,21 @@ func (b *builder) componentRoles(comp oscal.SystemComponent, node *Node, src str
 				comp.UUID, rr.RoleId)
 			continue
 		}
-		addRole(node, role)
-		// The component holds the role, so the component is the party.
-		b.bind(node, role, comp.UUID)
+		if rr.PartyUuids == nil || len(*rr.PartyUuids) == 0 {
+			b.note(FindingUnheldRole, src,
+				"component %s declares role %q and names no party to hold it", comp.UUID, rr.RoleId)
+			continue
+		}
+		for _, uuid := range *rr.PartyUuids {
+			if _, ok := parties[uuid]; !ok {
+				b.note(FindingUnknownParty, src,
+					"component %s names party %s for role %q, which is not declared in parties", comp.UUID, uuid, rr.RoleId)
+				continue
+			}
+			addRole(node, role)
+			b.bind(node, role, uuid)
+			b.sawParty(parties[uuid], src)
+		}
 	}
 }
 

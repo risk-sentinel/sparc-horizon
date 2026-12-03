@@ -33,6 +33,16 @@ type persona struct {
 // fs.FS rooted at the fixture directory so nothing outside it is reachable.
 func treeResult(t *testing.T) tree.Result {
 	t.Helper()
+	res, err := tree.Build(fixtureSSPs(t))
+	if err != nil {
+		t.Fatalf("tree.Build: %v", err)
+	}
+	return res
+}
+
+// fixtureSSPs is the fixture SSPs, decoded fresh, for a test to edit.
+func fixtureSSPs(t *testing.T) []*oscal.SystemSecurityPlan {
+	t.Helper()
 
 	fsys := os.DirFS(oscalDir)
 	names, err := fs.Glob(fsys, oscalGlob)
@@ -53,12 +63,7 @@ func treeResult(t *testing.T) tree.Result {
 		}
 		ssps = append(ssps, doc.SystemSecurityPlan)
 	}
-
-	res, err := tree.Build(ssps)
-	if err != nil {
-		t.Fatalf("tree.Build: %v", err)
-	}
-	return res
+	return ssps
 }
 
 func authorizer(t *testing.T) *Authorizer {

@@ -29,11 +29,16 @@ these documents turn into fiction, so each row states which layer it belongs to.
 |---|---|---|
 | **Authored** — authorization per node, the hash-chained ledger, evidence signing, what-if isolation, input validation | Horizon | Everything. This is the set Horizon implements and must evidence |
 | **Pipeline** — secret scanning, static analysis, dependency updates, branch protection, signed commits, evidence emission | Horizon, via `dev-sec-ops-baseline` reusables | The configuration and its evidence. The scanners themselves are upstream |
-| **Inherited** — ECS Fargate, the evidence bucket, KMS, ECR, the load balancer, the secret store | `sparc-iac`, `container-build-sign` | Nothing directly. Horizon records the boundary and what it assumes of the platform |
+| **Inherited** — per deployment. The first (AWS): ECS Fargate, the evidence bucket, KMS, ECR, the load balancer, the secret store | The deployment's owner (`sparc-iac` for AWS), `container-build-sign` | Nothing directly. Horizon records the boundary and what it assumes of the platform |
 
 `issue_rules.md` asks for maximum documented **application-layer** coverage. The
 inherited rows are there so an assessor can see where Horizon's responsibility stops —
 not so Horizon can count someone else's controls as its own.
+
+**The inherited layer belongs to a deployment, not to Horizon.** Horizon ships a
+platform-neutral image and binaries (#168). The AWS rows below describe the first
+deployment, ECS Fargate in AWS commercial; a deployment on another platform brings its
+own inherited components and is recorded beside them, not in place of them.
 
 ## Leveraging the AWS service component definitions
 

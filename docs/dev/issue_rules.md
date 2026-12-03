@@ -89,17 +89,20 @@ saying so in the PR body.
 | `sparc` | Authoritative catalogs, baselines, profile resolution, crosswalks, the Delivery API, federation trust fabric | A namespace prop, a `sparc-validate` rule, a mapping document, or a Delivery API endpoint Horizon consumes needs to change |
 | `sparc-validate` | InSpec/CINC profiles, HDF production, overlay pins | A profile must assert something about Horizon's deployed resources, or an HDF conversion route is missing |
 | `container-build-sign` | Image build / scan / SBOM / sign / publish; the shared reusable scan workflows. Horizon runs **ported copies** of them (see Workflow conventions), so a fix still lands there first | Horizon needs an ECR repo, a caller added to the consumer list, a base-image bump, or a change to a reusable workflow it calls |
-| `sparc-iac` | All AWS Terraform, IAM roles, ECR repos, ECS services, evidence-bucket policy | Horizon needs its deployment, its emit role, its task definition, or a secret provisioned |
+| `sparc-iac` | All AWS Terraform, IAM roles, ECR repos, ECS services, evidence-bucket policy | Horizon needs its AWS deployment, its emit role, its task definition, or a secret provisioned. A deployment on another platform gets its owner added to this table when it is planned |
 | `dev-sec-ops-baseline` | The SDLC evidence profile and the org repository inventory | Horizon must be declared in the inventory, or a coverage declaration needs adding |
 
 **Horizon holds no Terraform.** `docs/08-build-deploy.md` sketches a
 `deploy/terraform/` and `deploy/helm/` in-repo; that sketch predates this
 repository joining the estate and is superseded. AWS infrastructure for the
-estate lives in `sparc-iac`, and Kubernetes is not a target for the prototype —
-the deployment model is **ECS Fargate in AWS commercial**, matching the existing
-SPARC deployment and `rs-aws-ecs-fargate-baseline`. Horizon owns the container
-and the configuration contract (`docs/08-build-deploy.md`'s env table); the
-service that runs it is a `sparc-iac` issue.
+estate lives in `sparc-iac`, and Kubernetes is not a target for the prototype.
+**Horizon is platform-neutral** (#168): it runs wherever SPARC runs, and **ECS
+Fargate in AWS commercial is the first deployment**, matching the existing SPARC
+deployment and `rs-aws-ecs-fargate-baseline`. Horizon owns the container, the CLI
+binaries and the configuration contract (`docs/08-build-deploy.md`'s env table);
+the service that runs it is an issue for that deployment's owner, `sparc-iac` for
+AWS. A proposal that would tie Horizon to one platform — a cloud SDK in the
+service, a provider-specific secret or storage API — says so in its plan.
 
 ---
 

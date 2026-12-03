@@ -3,8 +3,8 @@
     "uuid": "460aafaf-df97-441c-8f26-fbe0d73eeb22",
     "metadata": {
       "title": "SPARC Horizon",
-      "last-modified": "2026-11-19T00:00:00Z",
-      "version": "0.3.4",
+      "last-modified": "2026-12-03T00:00:00Z",
+      "version": "0.3.5",
       "oscal-version": "1.2.3",
       "roles": [
         {
@@ -506,20 +506,32 @@
           {
             "uuid": "4d5b94ac-482e-5b71-b420-b66682281686",
             "source": "#632cc513-289a-5a22-91e6-f4faea7283a8",
-            "description": "Application authorization and identity. Designed, not built.",
+            "description": "Application authorization and identity. The authorization decision is built (internal/authz, #76) and the prototype mock applies it on every read; identity is designed, not built.",
             "implemented-requirements": [
               {
                 "uuid": "c44551ea-6d01-5503-a763-60c49bce3fe2",
                 "control-id": "ac-3",
-                "description": "Every API handler authorises against the node named in the request, not the endpoint it reached. A handler that checks the endpoint passes for a node the caller may not read.",
-                "remarks": "Planned for the service. The prototype mock (cmd/mockserver) already applies the rule through internal/authz on every read endpoint, including the OSCAL export and the documents it links: a boundary the caller cannot see, by slug or SSP UUID, is the same 404 as one that does not exist. The export checked only that the persona existed until #117, which is the failure this requirement describes; cmd/mockserver/export_test.go covers it.",
+                "description": "Every API handler authorises against the node named in the request, not the endpoint it reached. A handler that checks the endpoint passes for a node the caller may not read. authz.Visible takes the node id and nothing else that could stand in for it, and a node the caller holds nothing on returns the same answer, through the same call, as a node that does not exist.",
+                "remarks": "Partial because the caller is a party UUID chosen by the prototype mock's persona switch: there is no authenticated subject until the OIDC subject mapping is decided (docs/10-risks-decisions.md) and cmd/horizon exists. The mock (cmd/mockserver) applies the rule through internal/authz on every read endpoint, including the OSCAL export and the documents it links: a boundary the caller cannot see, by slug or SSP UUID, is the same 404 as one that does not exist. The export checked only that the persona existed until #117, which is the failure this requirement describes. A planted Visible that ignored the named node failed two internal/authz tests and four cmd/mockserver tests (#153).",
                 "props": [
                   {
                     "name": "implementation-status",
-                    "value": "planned"
+                    "value": "partial"
                   }
                 ],
                 "links": [
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/authz/decide.go",
+                    "rel": "implementation"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/authz/decide_test.go",
+                    "rel": "evidence"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/cmd/mockserver/export_test.go",
+                    "rel": "evidence"
+                  },
                   {
                     "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/docs/07-security.md",
                     "rel": "reference"
@@ -529,14 +541,23 @@
               {
                 "uuid": "af233298-3359-55d5-9588-a91df7c72dbc",
                 "control-id": "ac-6",
-                "description": "Role bindings are per node and inherit downward; a role at one node confers nothing above it.",
+                "description": "Role bindings are per node and inherit downward; a role at one node confers nothing above it. The check walks from the named node toward the root, so a binding never reaches a node above it, and effective roles are returned per caller, so a response does not disclose other role holders.",
+                "remarks": "Partial for the same reason as ac-3: no authenticated subject yet. A planted check that let a binding grant its ancestors failed TestRefusalIsIndistinguishableFromAbsence, the one test that guards this (#153).",
                 "props": [
                   {
                     "name": "implementation-status",
-                    "value": "planned"
+                    "value": "partial"
                   }
                 ],
                 "links": [
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/authz/decide.go",
+                    "rel": "implementation"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/authz/decide_test.go",
+                    "rel": "evidence"
+                  },
                   {
                     "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/docs/07-security.md",
                     "rel": "reference"

@@ -59,13 +59,13 @@ func link(set *Set) *linker {
 		b.name = b.plan.SystemCharacteristics.SystemName
 		b.slug = strings.TrimPrefix(d.stem(), "ssp-")
 		if slugs[b.slug] {
-			set.note(d.Path, "slug %q is taken by another SSP; this one is named by its UUID", b.slug)
+			set.note(StageLink, d.Path, "slug %q is taken by another SSP; this one is named by its UUID", b.slug)
 			b.slug = b.plan.UUID
 		}
 		slugs[b.slug] = true
 		b.fips = fipsOf(b.plan)
 		if b.weight() == 0 {
-			set.note(d.Path, "security-sensitivity-level %q is not low, moderate or high; weighted as low",
+			set.note(StageLink, d.Path, "security-sensitivity-level %q is not low, moderate or high; weighted as low",
 				b.plan.SystemCharacteristics.SecuritySensitivityLevel)
 			b.fips = "low"
 		}
@@ -133,9 +133,9 @@ func (l *linker) resultsBoundary(d *Document) *boundary {
 		if ssp := l.resolve(ap.Doc.AssessmentPlan.ImportSsp.Href, modelSSP); ssp != nil {
 			return l.bySSP[ssp.UUID()]
 		}
-		l.set.note(d.Path, "its assessment plan %s imports %q, which is not a loaded SSP", ap.Path, ap.Doc.AssessmentPlan.ImportSsp.Href)
+		l.set.note(StageLink, d.Path, "its assessment plan %s imports %q, which is not a loaded SSP", ap.Path, ap.Doc.AssessmentPlan.ImportSsp.Href)
 	} else {
-		l.set.note(d.Path, "import-ap %q is not a loaded assessment plan", ar.ImportAp.Href)
+		l.set.note(StageLink, d.Path, "import-ap %q is not a loaded assessment plan", ar.ImportAp.Href)
 	}
 
 	var subjects []string
@@ -156,11 +156,11 @@ func (l *linker) poamBoundary(d *Document) *boundary {
 		if ssp := l.resolve(p.ImportSsp.Href, modelSSP); ssp != nil {
 			return l.bySSP[ssp.UUID()]
 		}
-		l.set.note(d.Path, "import-ssp %q is not a loaded SSP", p.ImportSsp.Href)
+		l.set.note(StageLink, d.Path, "import-ssp %q is not a loaded SSP", p.ImportSsp.Href)
 	}
 	if p.SystemId != nil {
 		if b := l.bySystemID(p.SystemId.ID); b != nil {
-			l.set.note(d.Path, "placed in %s by system-id", b.ssp.Path)
+			l.set.note(StageLink, d.Path, "placed in %s by system-id", b.ssp.Path)
 			return b
 		}
 	}
@@ -203,14 +203,14 @@ func (l *linker) fallback(d *Document, subjects []string) *boundary {
 		}
 	}
 	if best != nil && !tie {
-		l.set.note(d.Path, "placed in %s by the components its observations name", best.ssp.Path)
+		l.set.note(StageLink, d.Path, "placed in %s by the components its observations name", best.ssp.Path)
 		return best
 	}
 	if len(l.boundaries) == 1 {
-		l.set.note(d.Path, "placed in %s, the only SSP loaded", l.boundaries[0].ssp.Path)
+		l.set.note(StageLink, d.Path, "placed in %s, the only SSP loaded", l.boundaries[0].ssp.Path)
 		return l.boundaries[0]
 	}
-	l.set.note(d.Path, "could not be placed in any SSP; not shown")
+	l.set.note(StageLink, d.Path, "could not be placed in any SSP; not shown")
 	return nil
 }
 

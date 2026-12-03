@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-03 (#147). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-03 (#149). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,23 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-03 — #149 — `feature/149_treereport`
+
+**In flight:** nothing unpushed once the PR is open. Owner: review and merge.
+
+**Found by building it:**
+- **Tree findings named a system-id, not a file.** `tree.Finding.Source` is the SSP's first system-id, or its uuid when it has none. The report maps it to the SSP's path; a system-id two SSPs share names both files.
+- **A fixture edit by first occurrence missed.** The first `role-id` in a fixture SSP is in a control's `responsible-roles`, which the tree does not read. The tests edit only after `metadata.responsible-parties`, and fail if an edit changes nothing.
+
+**Open question for the owner:** `unknown-role` counts against a folder. NIST's example names `developer` and `system-engineer`, which no `-role-alias` can honestly map, so a real SPARC export with extra roles will exit 1 every time. Making it informational is a one-line change to `tree.Informational`. It was left as planned until the owner decides.
+
+**Alternatives rejected:**
+- Parsing `"tree: kind: detail"` out of the problem prose. `view.Problem` carries `Stage` and `Kind` instead.
+- Writing the report into the pulled folder. That folder is `sparcpull`'s, and a clean pull prunes by kind prefix.
+- An API endpoint in the same change. It needs an authorization rule first (#150).
 
 ---
 

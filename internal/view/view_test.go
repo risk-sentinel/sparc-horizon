@@ -30,7 +30,7 @@ func load(t *testing.T, dir string, opts Options) *View {
 
 func hasProblem(v *View, substr string) bool {
 	for _, p := range v.Problems() {
-		if strings.Contains(p.Detail, substr) {
+		if strings.Contains(p.Detail, substr) || p.Kind == substr {
 			return true
 		}
 	}

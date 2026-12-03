@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/risk-sentinel/sparc-horizon/internal/view"
 )
 
 // The mock computes every response; the goldens are what it must still say
@@ -125,7 +127,7 @@ func TestHorizonIsHonoured(t *testing.T) {
 // derives a persona and draws a cell that resolves to a chain.
 func TestServesNISTsExampleDocuments(t *testing.T) {
 	s, err := newServerWith(os.DirFS("../../internal/oscal/testdata/nist"),
-		config{horizon: fixtureHorizon.AddDate(-3, -4, 0), aliases: aliasFlag{"owner": "system-owner"}})
+		config{horizon: fixtureHorizon.AddDate(-3, -4, 0), aliases: view.RoleAliases{"owner": "system-owner"}})
 	if err != nil {
 		t.Fatalf("newServer: %v", err)
 	}
@@ -211,7 +213,7 @@ func TestASPARCExportIsKeyedByItsBoundary(t *testing.T) {
 	const boundary = "6a1d2f8e-3c5b-4e7a-9f10-2b3c4d5e6f70"
 	for _, rev := range []string{"", "0e9d8c7b-6a5f-4e3d-8c2b-1a0f9e8d7c6b"} {
 		s, err := newServerWith(sparcForm(t, boundary, rev),
-			config{horizon: fixtureHorizon.AddDate(-3, -4, 0), aliases: aliasFlag{"owner": "system-owner"}})
+			config{horizon: fixtureHorizon.AddDate(-3, -4, 0), aliases: view.RoleAliases{"owner": "system-owner"}})
 		if err != nil {
 			t.Fatalf("newServer: %v", err)
 		}

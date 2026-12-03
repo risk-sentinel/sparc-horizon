@@ -78,28 +78,13 @@ var (
 	colRe  = regexp.MustCompile(`^[A-Za-z0-9.-]{1,16}$`)
 )
 
-// aliasFlag collects -role-alias doc-role=contract-role.
-type aliasFlag map[string]tree.Role
-
-func (a aliasFlag) String() string { return fmt.Sprint(map[string]tree.Role(a)) }
-
-func (a aliasFlag) Set(s string) error {
-	from, to, ok := strings.Cut(s, "=")
-	role := tree.Role(to)
-	if !ok || from == "" || (role != tree.AuthorizingOfficial && role != tree.SystemOwner && role != tree.ISSO) {
-		return errors.New("want <document role-id>=<authorizing-official|system-owner|information-system-security-officer>")
-	}
-	a[from] = role
-	return nil
-}
-
 func main() {
 	dir := flag.String("dir", "fixtures", "folder of OSCAL documents to serve")
 	addr := flag.String("addr", "127.0.0.1:8080", "listen address")
 	static := flag.String("static", "", "directory to serve at / (the HUD, web/dist); off when empty")
 	demo := flag.String("demo", "", "directory to serve at /demo/ (the static design demos); off when empty")
 	horizon := flag.String("horizon", "", "default horizon, YYYY-MM-DD; today when empty")
-	aliases := aliasFlag{}
+	aliases := view.RoleAliases{}
 	flag.Var(aliases, "role-alias", "map a document role-id onto a contract role, e.g. owner=system-owner (repeatable)")
 	flag.Parse()
 
@@ -138,7 +123,11 @@ func main() {
 
 	log.Printf("mockserver: %s", s.view.Summary())
 	for _, p := range s.view.Problems() {
-		log.Printf("  problem: %s: %s", p.Path, p.Detail)
+		if p.Kind != "" {
+			log.Printf("  problem: %s: %s: %s: %s", p.Path, p.Stage, p.Kind, p.Detail)
+		} else {
+			log.Printf("  problem: %s: %s: %s", p.Path, p.Stage, p.Detail)
+		}
 	}
 	log.Printf("mockserver: %d personas, default horizon %s, serving %s on http://%s",
 		len(s.personas), s.horizon.Format(view.DateLayout), *dir, *addr)

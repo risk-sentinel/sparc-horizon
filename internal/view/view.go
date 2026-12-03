@@ -77,8 +77,23 @@ func (v *View) buildTree(opts Options) error {
 	if err != nil {
 		return fmt.Errorf("view: %w", err)
 	}
+	// A finding's source is the SSP's first system-id, or its uuid when it
+	// has none (tree.boundarySystemID). Report the file instead, so a reader
+	// can open it; a system-id two SSPs share names both files.
+	files := map[string][]string{}
+	for _, b := range v.links.boundaries {
+		src := b.plan.UUID
+		if ids := b.plan.SystemCharacteristics.SystemIds; len(ids) > 0 {
+			src = ids[0].ID
+		}
+		files[src] = append(files[src], b.ssp.Path)
+	}
 	for _, f := range res.Findings {
-		v.set.note(f.Source, "tree: %s: %s", f.Kind, f.Detail)
+		path := f.Source
+		if ps := files[f.Source]; len(ps) > 0 {
+			path = strings.Join(ps, ", ")
+		}
+		v.set.Problems = append(v.set.Problems, Problem{Path: path, Stage: StageTree, Kind: f.Kind, Detail: f.Detail})
 	}
 	v.tree = res
 	if v.authz, err = authz.New(res); err != nil {

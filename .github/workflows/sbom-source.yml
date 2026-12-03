@@ -1,4 +1,4 @@
-# PORTED from risk-sentinel/container-build-sign:.github/workflows/sbom-source.yml at bf604055e70e.
+# PORTED from risk-sentinel/container-build-sign:.github/workflows/sbom-source.yml at a07c7da6f7c1.
 # MIT licence: .github/ported/LICENSE-container-build-sign. Provenance, digests and
 # the drift check: .github/ported/PROVENANCE.json, ported-workflow-drift.yml.
 #
@@ -57,7 +57,7 @@ jobs:
           echo "sbom_path=sbom-output/cyclonedx.json" >> "$GITHUB_OUTPUT"
 
       - name: Generate SBOM (Syft → CycloneDX JSON)
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: ${{ inputs.source_path }}
           format: cyclonedx-json

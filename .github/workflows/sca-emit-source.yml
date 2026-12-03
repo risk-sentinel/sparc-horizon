@@ -1,4 +1,4 @@
-# PORTED from risk-sentinel/container-build-sign:.github/workflows/sca-emit-source.yml at bf604055e70e.
+# PORTED from risk-sentinel/container-build-sign:.github/workflows/sca-emit-source.yml at a07c7da6f7c1.
 # MIT licence: .github/ported/LICENSE-container-build-sign. Provenance, digests and
 # the drift check: .github/ported/PROVENANCE.json, ported-workflow-drift.yml.
 #
@@ -152,7 +152,7 @@ jobs:
           fi
 
       - name: Download evidence
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: ${{ inputs.artifact_name }}
           path: evidence
@@ -182,7 +182,7 @@ jobs:
         id: aws
         if: ${{ inputs.emit && steps.preflight.outputs.have_role == 'true' }}
         continue-on-error: true
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
           role-to-assume: ${{ secrets.S3_EMIT_ROLE_ARN }}
           aws-region: ${{ secrets.AWS_REGION }}

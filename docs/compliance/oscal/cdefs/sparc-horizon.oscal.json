@@ -4,7 +4,7 @@
     "metadata": {
       "title": "SPARC Horizon",
       "last-modified": "2026-12-03T00:00:00Z",
-      "version": "0.3.5",
+      "version": "0.3.6",
       "oscal-version": "1.2.3",
       "roles": [
         {
@@ -506,7 +506,7 @@
           {
             "uuid": "4d5b94ac-482e-5b71-b420-b66682281686",
             "source": "#632cc513-289a-5a22-91e6-f4faea7283a8",
-            "description": "Application authorization and identity. The authorization decision is built (internal/authz, #76) and the prototype mock applies it on every read; identity is designed, not built.",
+            "description": "Application authorization and identity. The authorization decision is built (internal/authz, #76) and the prototype mock applies it on every read. The identity join is built (#156): an OIDC subject resolves to a party through its external-ids. The OIDC login that would call it is not.",
             "implemented-requirements": [
               {
                 "uuid": "c44551ea-6d01-5503-a763-60c49bce3fe2",
@@ -567,14 +567,35 @@
               {
                 "uuid": "be5ca911-2e51-59e4-bc28-09d071d13fea",
                 "control-id": "ac-2",
-                "description": "There are no Horizon accounts to manage. Identity comes from the agency identity provider and roles come from responsible-parties in the OSCAL documents, so account state is a consequence of document edits rather than of an administration screen.",
+                "description": "There are no Horizon accounts to manage. Identity comes from the agency identity provider and roles come from responsible-parties in the OSCAL documents, so account state is a consequence of document edits rather than of an administration screen. A signed-in user holds a role only through a party whose external-ids name their (issuer, subject), and sparcpull reports every grant a pull adds, removes or repoints to another user, apart from content edits.",
+                "remarks": "Partial because Horizon authenticates no one yet: the OIDC login is cmd/horizon's, which does not exist, and the prototype mock picks a party directly. What is built is the identification join it will call. Grant changes are logged by sparcpull, not yet recorded in the ledger (P2). Each rule was shown failing on a planted defect (#155, #156).",
                 "props": [
                   {
                     "name": "implementation-status",
-                    "value": "planned"
+                    "value": "partial"
                   }
                 ],
                 "links": [
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/tree/identity.go",
+                    "rel": "implementation"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/authz/decide.go",
+                    "rel": "implementation"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/grants/grants.go",
+                    "rel": "implementation"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/tree/identity_test.go",
+                    "rel": "evidence"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/grants/grants_test.go",
+                    "rel": "evidence"
+                  },
                   {
                     "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/docs/03-data-model.md",
                     "rel": "reference"
@@ -584,14 +605,31 @@
               {
                 "uuid": "934db082-af7e-5d62-95d2-0f533716637e",
                 "control-id": "ia-2",
-                "description": "OIDC with the agency identity provider; party UUIDs map to subjects.",
+                "description": "OIDC with the agency identity provider. A user is identified by the (issuer, subject) pair the provider asserts, resolved to the party whose external-ids name it, under an issuer the operator configures and matched exactly. An unknown subject, one two parties claim, and a party two documents declare differently all resolve to no one; nothing else a document carries, an email or a name, is used instead.",
+                "remarks": "Partial because Horizon authenticates no one yet: the OIDC login is cmd/horizon's, which does not exist, and the prototype mock picks a party directly. What is built is the identification join it will call. Each refusal was shown failing on a planted defect (#156).",
                 "props": [
                   {
                     "name": "implementation-status",
-                    "value": "planned"
+                    "value": "partial"
                   }
                 ],
                 "links": [
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/tree/identity.go",
+                    "rel": "implementation"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/authz/decide.go",
+                    "rel": "implementation"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/tree/identity_test.go",
+                    "rel": "evidence"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/authz/subject_test.go",
+                    "rel": "evidence"
+                  },
                   {
                     "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/docs/07-security.md",
                     "rel": "reference"
@@ -601,14 +639,31 @@
               {
                 "uuid": "68fa1c81-714f-552c-94e2-b1e3ce9807ac",
                 "control-id": "ia-8",
-                "description": "Non-organisational users are authenticated through the same federated identity path.",
+                "description": "Non-organisational users are identified through the same federated path: an assessor or a partner's official is a party with external-ids under a configured issuer, resolved exactly as an organisational user is.",
+                "remarks": "Partial because Horizon authenticates no one yet: the OIDC login is cmd/horizon's, which does not exist, and the prototype mock picks a party directly. What is built is the identification join it will call. Which issuers a deployment trusts for non-organisational users is configuration, not yet a documented decision.",
                 "props": [
                   {
                     "name": "implementation-status",
-                    "value": "planned"
+                    "value": "partial"
                   }
                 ],
                 "links": [
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/tree/identity.go",
+                    "rel": "implementation"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/authz/decide.go",
+                    "rel": "implementation"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/tree/identity_test.go",
+                    "rel": "evidence"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/authz/subject_test.go",
+                    "rel": "evidence"
+                  },
                   {
                     "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/docs/07-security.md",
                     "rel": "reference"

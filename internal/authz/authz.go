@@ -27,6 +27,7 @@ package authz
 
 import (
 	"fmt"
+	"sort"
 
 	"github.com/risk-sentinel/sparc-horizon/internal/tree"
 )
@@ -44,6 +45,10 @@ type Authorizer struct {
 	binds map[string][]string
 	// roles is node id -> the roles bound there, per party.
 	roles map[string]map[string][]tree.Role
+	// party is subject -> the one party it identifies. A subject that more
+	// than one party claims is in neither map entry: it is in refused.
+	party   map[tree.Subject]string
+	refused map[tree.Subject]bool
 }
 
 // New indexes a built tree for authorization.
@@ -53,10 +58,12 @@ func New(res tree.Result) (*Authorizer, error) {
 	}
 
 	a := &Authorizer{
-		byID:   map[string]*tree.Node{},
-		parent: map[string]string{},
-		binds:  map[string][]string{},
-		roles:  map[string]map[string][]tree.Role{},
+		byID:    map[string]*tree.Node{},
+		parent:  map[string]string{},
+		binds:   map[string][]string{},
+		roles:   map[string]map[string][]tree.Role{},
+		party:   map[tree.Subject]string{},
+		refused: map[tree.Subject]bool{},
 	}
 	a.index(res.Root, "")
 
@@ -68,7 +75,37 @@ func New(res tree.Result) (*Authorizer, error) {
 		}
 		a.addBinding(b)
 	}
+	for _, party := range sortedParties(res.Subjects) {
+		for _, s := range res.Subjects[party] {
+			a.addSubject(s, party)
+		}
+	}
 	return a, nil
+}
+
+// addSubject maps a subject to its party. internal/tree already drops a
+// subject two parties claim; this refuses it again rather than trusting that,
+// because a Result can be built by hand and the cost of a wrong answer here is
+// someone else's authority.
+func (a *Authorizer) addSubject(s tree.Subject, party string) {
+	if a.refused[s] {
+		return
+	}
+	if prev, ok := a.party[s]; ok && prev != party {
+		delete(a.party, s)
+		a.refused[s] = true
+		return
+	}
+	a.party[s] = party
+}
+
+func sortedParties(m map[string][]tree.Subject) []string {
+	out := make([]string, 0, len(m))
+	for p := range m {
+		out = append(out, p)
+	}
+	sort.Strings(out)
+	return out
 }
 
 func (a *Authorizer) index(n *tree.Node, parent string) {

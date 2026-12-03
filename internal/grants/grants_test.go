@@ -154,3 +154,58 @@ func TestEverythingIsAddedAgainstNothingAndRemovedToNothing(t *testing.T) {
 		}
 	}
 }
+
+// #156: a party keeps its role while its external-ids change. The grant is the
+// same on paper; a different person now holds it.
+func withExternalID(t *testing.T, ssp, party, id string) string {
+	t.Helper()
+	i := strings.Index(ssp, `"parties"`)
+	j := strings.Index(ssp[i:], `"uuid": "`+party+`"`)
+	if i < 0 || j < 0 {
+		t.Fatalf("party %s is not declared", party)
+	}
+	at := i + j
+	return ssp[:at] + `"external-ids": [{"scheme": "https://idp.fixtures.example", "id": "` + id + `"}], ` + ssp[at:]
+}
+
+func TestAPartyWhoseExternalIDsChangeIsRepointed(t *testing.T) {
+	const so = "ca3593e0-7813-5676-a0ee-012cc44e8fb8"
+	ssp := withExternalID(t, fixtureSSP(t), so, "alice")
+	moved := withExternalID(t, fixtureSSP(t), so, "mallory")
+	got := Diff(mustRead(t, ssp), mustRead(t, moved))
+	if len(got) != 1 || got[0].Op != Repointed || got[0].Party != so || got[0].Role != "system-owner" || got[0].Name == "" {
+		t.Fatalf("changes %+v, want the system owner repointed", got)
+	}
+	// Gaining external-ids for the first time is a repoint too: before, no
+	// signed-in user held the role.
+	if got := Diff(mustRead(t, fixtureSSP(t)), mustRead(t, ssp)); len(got) != 1 || got[0].Op != Repointed {
+		t.Errorf("first external-ids: %+v", got)
+	}
+	// The same external-ids are no change.
+	if got := Diff(mustRead(t, ssp), mustRead(t, ssp)); len(got) != 0 {
+		t.Errorf("unchanged: %+v", got)
+	}
+}
+
+// A party that holds no role can change who it is without granting anything.
+func TestAnUnboundPartysExternalIDsAreNotAGrantChange(t *testing.T) {
+	ssp := fixtureSSP(t)
+	s := mustRead(t, ssp)
+	var unbound string
+	for party := range s.names {
+		bound := false
+		for g := range s.grants {
+			bound = bound || g.Party == party
+		}
+		if !bound {
+			unbound = party
+			break
+		}
+	}
+	if unbound == "" {
+		t.Fatal("every fixture party holds a role; the test needs one that does not")
+	}
+	if got := Diff(s, mustRead(t, withExternalID(t, ssp, unbound, "x"))); len(got) != 0 {
+		t.Errorf("an unbound party's external-ids reported %+v", got)
+	}
+}

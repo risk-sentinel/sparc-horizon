@@ -21,7 +21,12 @@
 ## Decisions for phase 0
 
 - Signature format: CMS detached, a Sigstore bundle, or JWS over canonical JSON. Whichever is chosen, it signs the bytes as received — see the round-trip row above
-- **How an OIDC subject maps to a party UUID is unspecified.**
+- ~~**How an OIDC subject maps to a party UUID is unspecified.**~~ **Decided 2026-12-03 (owner):
+  option (a), `party.external-ids`**, with `scheme` the OIDC issuer URL and `id` the subject.
+  Built in #156: `internal/tree` reads them only under an issuer the operator configures, matched
+  exactly; a subject two parties claim, or a party two SSPs declare differently, identifies no one;
+  `internal/authz.Party` resolves a subject or refuses. SPARC exports them under sparc#1422.
+  The original question, kept for the record:
   [`docs/07-security.md`](07-security.md) asserts "Party UUIDs map to subjects, so roles come from
   `responsible-parties` in the documents", and nothing says by what mechanism. Found in #76, which
   needed it: the fixture parties carry **no `external-ids`, no props and no email addresses**, and

@@ -3,6 +3,7 @@ package view
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/risk-sentinel/sparc-horizon/internal/tree"
@@ -23,5 +24,21 @@ func (a RoleAliases) Set(s string) error {
 		return errors.New("want <document role-id>=<authorizing-official|system-owner|information-system-security-officer>")
 	}
 	a[from] = role
+	return nil
+}
+
+// Issuers collects repeated -issuer flags into Options.Issuers. An issuer is
+// an absolute https URL, compared exactly as written (#156).
+type Issuers []string
+
+func (is *Issuers) String() string { return strings.Join(*is, ",") }
+
+// Set adds one issuer.
+func (is *Issuers) Set(s string) error {
+	u, err := url.Parse(s)
+	if err != nil || u.Scheme != "https" || u.Host == "" {
+		return errors.New("want an https issuer URL, exactly as the identity provider writes it")
+	}
+	*is = append(*is, s)
 	return nil
 }

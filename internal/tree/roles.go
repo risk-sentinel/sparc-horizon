@@ -34,6 +34,7 @@ func (b *builder) bindRoles(ssp *oscal.SystemSecurityPlan, parties map[string]os
 			}
 			addRole(target, role)
 			b.bind(target, role, uuid)
+			b.sawParty(parties[uuid], src)
 		}
 	}
 }

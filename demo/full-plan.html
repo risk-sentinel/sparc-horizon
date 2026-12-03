@@ -496,7 +496,7 @@ func Roll(kids []Agg) (a Agg) {
 <section id="sec" aria-labelledby="sec-h">
  <h2 id="sec-h">Security</h2>
  <ul>
-  <li><b>Identity:</b> OIDC with the agency IdP. Party UUIDs map to subjects, so roles come from <code>responsible-parties</code> in the documents, not from an admin screen.</li>
+  <li><b>Identity:</b> OIDC with the agency IdP. Party UUIDs map to subjects through each party's <code>external-ids</code> (<code>scheme</code> the issuer, <code>id</code> the subject; #156), so roles come from <code>responsible-parties</code> in the documents, not from an admin screen.</li>
   <li><b>Authorization:</b> Roles bind to a node and inherit downward. Every API handler checks the node, not the endpoint.</li>
   <li><b>Integrity:</b> The ledger is hash-chained; evidence is hashed and signed; exports carry the chain head for verification.</li>
   <li><b>Federation:</b> mTLS to SPARC peers using the existing trust fabric; bundles are verified before ingestion.</li>

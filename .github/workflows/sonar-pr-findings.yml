@@ -38,14 +38,22 @@ permissions:
 env:
   SONAR_ORGANIZATION: 'risk-sentinel'
   SONAR_HOST_URL: 'https://sonarcloud.io'
-  # Pinned; bump deliberately, together with sonarqube-hdf-emit.yml.
-  HDF_CLI_VERSION: v3.8.0
   HDF_FILE: 'sparc-horizon-pr-findings-hdf.json'
 
 jobs:
   findings:
     name: PR findings -> HDF
     runs-on: ubuntu-latest
+    # hdf-cli, saf and the AWS CLI come from the org's CI image, pinned by
+    # digest (#102, container-build-sign#378): sparc-ci-runner v0.11.1, hdf
+    # 3.8.0, @mitre/saf 1.8.0. A new release arrives as a pin-bump issue, not a
+    # per-workflow HDF_CLI_VERSION. It runs as uid 1001, the hosted runner's
+    # uid, so the bind-mounted workspace is writable without options.
+    container:
+      image: risksentinel/sparc-ci-runner@sha256:309eea4b00b2f2127b33fde3ba70baf7a861819a58a788e31882af2b0462e29b  # v0.11.1
+      credentials:
+        username: ${{ secrets.DOCKERHUB_USERNAME }}
+        password: ${{ secrets.DOCKERHUB_TOKEN }}
     # A fork PR receives no repository secrets, so there is nothing to fetch
     # with. Skipping is correct: a fork PR that cannot read Sonar is not a
     # broken PR, and failing it would punish the contributor for a permission
@@ -128,20 +136,9 @@ jobs:
             sleep 15
           done
 
-      - name: Install hdf-cli (pinned, checksum-verified)
-        env:
-          VER: ${{ env.HDF_CLI_VERSION }}
+      - name: Report the image's hdf-cli
         run: |
           set -euo pipefail
-          base="https://github.com/mitre/hdf-libs/releases/download/${VER}"
-          tar="hdf_${VER#v}_linux_amd64.tar.gz"
-          # --proto pins the initial request to https; --proto-redir pins every
-          # REDIRECT too, which is the part that matters for a release download.
-          curl -sSfL --proto '=https' --proto-redir '=https' --tlsv1.2 "$base/${tar}" -o "${tar}"
-          curl -sSfL --proto '=https' --proto-redir '=https' --tlsv1.2 "$base/checksums.txt" -o checksums.txt
-          grep " ${tar}$" checksums.txt | sha256sum -c -
-          tar -xzf "${tar}" hdf
-          install -m 0755 hdf /usr/local/bin/hdf
           hdf version
 
       - name: Count this pull request's findings

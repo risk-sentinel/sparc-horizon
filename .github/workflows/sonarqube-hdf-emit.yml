@@ -49,7 +49,7 @@ on:
   workflow_dispatch:
     inputs:
       use_saf:
-        description: 'Override: use the SAF CLI bridge instead of hdf-cli for this run.'
+        description: 'Last resort only: use the SAF CLI instead of hdf-cli for this run, when hdf-cli cannot produce the HDF.'
         type: boolean
         default: false
 
@@ -63,9 +63,7 @@ env:
   SONAR_ORGANIZATION: 'risk-sentinel'
   SONAR_HOST_URL: 'https://sonarcloud.io'
   REPO_SLUG: 'sparc-horizon'
-  # ---- Pinned producers — bump deliberately --------------------------------
-  HDF_CLI_VERSION: v3.8.0
-  SAF_VERSION: '1.6.0'
+  # hdf-cli is the producer; it comes from the emit job's container image, below.
 
 jobs:
   preflight:
@@ -91,6 +89,17 @@ jobs:
     name: SonarQube -> HDF
     needs: preflight
     runs-on: ubuntu-latest
+    # hdf-cli and the AWS CLI come from the org's CI image, pinned by digest
+    # (#102, container-build-sign#378): sparc-ci-runner v0.11.1, hdf 3.8.0. A
+    # new release arrives as a pin-bump issue, not a per-workflow
+    # HDF_CLI_VERSION. The image also carries the SAF CLI, used only as a last
+    # resort through use_saf. It runs as uid 1001, the hosted runner's
+    # uid, so the bind-mounted workspace is writable without options.
+    container:
+      image: risksentinel/sparc-ci-runner@sha256:309eea4b00b2f2127b33fde3ba70baf7a861819a58a788e31882af2b0462e29b  # v0.11.1
+      credentials:
+        username: ${{ secrets.DOCKERHUB_USERNAME }}
+        password: ${{ secrets.DOCKERHUB_TOKEN }}
     # A job-level block replaces the workflow's, so contents: read is restated.
     permissions:
       contents: read
@@ -228,30 +237,18 @@ jobs:
           set -euo pipefail
           if [ "$USE_SAF" = "true" ]; then
             echo "tool=saf" >> "$GITHUB_OUTPUT"
-            echo "Producer: SAF CLI bridge (saf convert sonarqube2hdf)."
+            echo "::warning::Producer: SAF CLI, the last-resort fallback (saf convert sonarqube2hdf). hdf-cli is the producer; clear use_saf / SONARQUBE_HDF_USE_SAF once hdf-cli works again."
+            saf --version
           else
             echo "tool=hdf-cli" >> "$GITHUB_OUTPUT"
             echo "Producer: Go hdf-cli (hdf fetch sonarqube)."
           fi
 
-      # Always installed: the producer on the hdf-cli path, AND the schema
-      # validator for BOTH producers' output.
-      - name: Install hdf-cli (pinned, checksum-verified)
-        env:
-          VER: ${{ env.HDF_CLI_VERSION }}
+      # hdf-cli is the producer on the hdf-cli path AND the schema validator
+      # for both producers' output; both tools are baked into the image.
+      - name: Report the image's hdf-cli
         run: |
           set -euo pipefail
-          base="https://github.com/mitre/hdf-libs/releases/download/${VER}"
-          tar="hdf_${VER#v}_linux_amd64.tar.gz"
-          # --proto pins the initial request to https; --proto-redir pins every
-          # REDIRECT too. -L without the second one will happily follow a 302
-          # into plain http, and release downloads redirect to a CDN, so the
-          # redirect is the part that matters.
-          curl -sSfL --proto '=https' --proto-redir '=https' --tlsv1.2 "$base/${tar}" -o "${tar}"
-          curl -sSfL --proto '=https' --proto-redir '=https' --tlsv1.2 "$base/checksums.txt" -o checksums.txt
-          grep " ${tar}$" checksums.txt | sha256sum -c -
-          tar -xzf "${tar}" hdf
-          install -m 0755 hdf /usr/local/bin/hdf
           hdf version
 
       - name: Convert SonarQube results -> OHDF
@@ -267,12 +264,8 @@ jobs:
             [ -n "${SONAR_ORGANIZATION:-}" ] && args+=(--organization "$SONAR_ORGANIZATION")
             hdf "${args[@]}"
           else
-            # Installed with --ignore-scripts rather than run through `npx`.
-            # npx resolves and executes a package on demand, running its install
-            # lifecycle scripts — arbitrary code from the registry, before the
-            # tool does anything. This pins the version, refuses lifecycle
-            # scripts, and then calls the binary directly.
-            npm install --global --no-fund --no-audit --ignore-scripts "@mitre/saf@${SAF_VERSION}"
+            # saf is baked into the image, so nothing is fetched from the
+            # registry at run time (no npx, no install scripts).
             # saf's sonarqube2hdf takes no --organization; the token scopes the org.
             saf convert sonarqube2hdf \
               -n "$SONAR_PROJECT_KEY" -u "$SONAR_HOST_URL" --auth "$SONAR_TOKEN" -o "$HDF_FILE"

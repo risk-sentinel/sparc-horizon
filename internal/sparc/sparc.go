@@ -13,7 +13,9 @@
 //     that does not conform. This client never asks for the unvalidated escape
 //     hatch.
 //   - The export's strong ETag digests the exported bytes, so a 304 means the
-//     bytes are unchanged, not merely that `updated_at` is.
+//     bytes are unchanged, not merely that `updated_at` is. A compressing proxy
+//     in front of SPARC weakens it to `W/"…"`, and SPARC compares If-None-Match
+//     strongly (sparc#1416), so the tag goes back without `W/` (#142).
 //
 // Transport rules are owner decisions (2026-11-19), not defaults: https only,
 // on every host including loopback; TLS 1.2 or later; the system's trust roots,
@@ -353,7 +355,7 @@ func (c *Client) Export(ctx context.Context, d Document) (Result, error) {
 	}
 	etag := ""
 	if cached != nil {
-		etag = cached.ETag
+		etag = validator(cached.ETag)
 	}
 	body, newTag, err := c.get(ctx, u, etag)
 	if errors.Is(err, errNotModified) {
@@ -374,6 +376,16 @@ func (c *Client) Export(ctx context.Context, d Document) (Result, error) {
 		}
 	}
 	return Result{Body: body}, nil
+}
+
+// validator is the If-None-Match value for a stored ETag. A compressing proxy
+// marks SPARC's strong ETag weak; RFC 9110 §13.1.2 has If-None-Match compare
+// weakly, so `W/"x"` and `"x"` are one validator, but SPARC compares strongly
+// and only `"x"` gets its 304 (sparc#1416). Sending `"x"` asks nothing a
+// correct server would answer differently, and a 304 is still served only from
+// cached bytes whose digest matches.
+func validator(etag string) string {
+	return strings.TrimPrefix(etag, "W/")
 }
 
 // checkModel confirms the body is one JSON object whose only top-level key is

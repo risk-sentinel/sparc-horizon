@@ -1,0 +1,37 @@
+name: TEMPORARY 147 probe
+
+# Removed before #147 merges. Proves two paths the PR's own jobs cannot:
+# the anonymous pull a fork PR takes, and the Node check failing on a
+# mismatch.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  anonymous-pull:
+    runs-on: ubuntu-latest
+    container:
+      image: risksentinel/sparc-ci-runner@sha256:309eea4b00b2f2127b33fde3ba70baf7a861819a58a788e31882af2b0462e29b  # v0.11.1
+      credentials: ${{ secrets.NO_SUCH_SECRET_147 && fromJSON(format('{{"username":{0},"password":{1}}}', toJSON(secrets.NO_SUCH_SECRET_147), toJSON(secrets.NO_SUCH_SECRET_147))) || null }}
+    steps:
+      - run: node --version
+
+  node-mismatch-fails:
+    runs-on: ubuntu-latest
+    container:
+      image: risksentinel/sparc-ci-runner@sha256:309eea4b00b2f2127b33fde3ba70baf7a861819a58a788e31882af2b0462e29b  # v0.11.1
+      credentials: ${{ secrets.DOCKERHUB_TOKEN && fromJSON(format('{{"username":{0},"password":{1}}}', toJSON(secrets.DOCKERHUB_USERNAME), toJSON(secrets.DOCKERHUB_TOKEN))) || null }}
+    steps:
+      - shell: bash
+        run: |
+          set -uo pipefail
+          check() {
+            want="v$1"
+            have="$(node --version)"
+            [ "${have}" = "${want}" ]
+          }
+          if check 24.0.0; then echo "::error::the check passed on a wrong pin"; exit 1; fi
+          echo "PASS — a wrong pin (24.0.0) fails against $(node --version)."

@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-03 (#156). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-03 (#160, #162). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,18 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-03 — #160, #162 — `feature/162_pins_v0_12`
+
+**In flight:** nothing unpushed once the PR is open. Owner: review and merge. **The secret-scan emit's fix is provable only on main**: the job never runs on a pull request, so its first green run is the push that merges this.
+
+**Owner decisions, 2026-12-03:** `unmapped-party` counts against a folder (already so; only `implicit-federation` is informational). System-tier role bindings name the component, not the people its `responsible-roles` lists: filed as #161 after the owner asked what it meant.
+
+**Found doing it:** #162 was filed over the owner's #160, which already covered the dev-sec-ops-baseline half and added what this session's draft missed. With no `profile_ref`, the evidence tools come from dev-sec-ops-baseline `main` whatever the workflow pin is, so the pin alone does not fix the shape. #162 was narrowed to the runner.
+
+**Next:** move the Go, shellcheck and actionlint jobs onto `sparc-ci-runner` v0.12.0 (not yet filed); #161.
 
 ---
 

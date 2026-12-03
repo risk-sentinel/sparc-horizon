@@ -90,13 +90,13 @@ jobs:
     needs: preflight
     runs-on: ubuntu-latest
     # hdf-cli and the AWS CLI come from the org's CI image, pinned by digest
-    # (#102, container-build-sign#378): sparc-ci-runner v0.11.1, hdf 3.8.0. A
+    # (#102, container-build-sign#378): sparc-ci-runner v0.12.0, hdf 3.8.0. A
     # new release arrives as a pin-bump issue, not a per-workflow
     # HDF_CLI_VERSION. The image also carries the SAF CLI, used only as a last
     # resort through use_saf. It runs as uid 1001, the hosted runner's
     # uid, so the bind-mounted workspace is writable without options.
     container:
-      image: risksentinel/sparc-ci-runner@sha256:309eea4b00b2f2127b33fde3ba70baf7a861819a58a788e31882af2b0462e29b  # v0.11.1
+      image: risksentinel/sparc-ci-runner@sha256:696b62cd851554b91d4ffd592f14add83f4346a2d053574cbc0a8ec955f33935  # v0.12.0
       credentials:
         username: ${{ secrets.DOCKERHUB_USERNAME }}
         password: ${{ secrets.DOCKERHUB_TOKEN }}

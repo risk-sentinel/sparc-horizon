@@ -4,7 +4,7 @@
     "metadata": {
       "title": "SPARC Horizon",
       "last-modified": "2026-12-03T00:00:00Z",
-      "version": "0.3.6",
+      "version": "0.3.7",
       "oscal-version": "1.2.3",
       "roles": [
         {
@@ -381,7 +381,7 @@
             "rel": "reference"
           }
         ],
-        "remarks": "Configuration contract in docs/08-build-deploy.md. Deployment target is ECS Fargate in AWS commercial; the service definition is owned by sparc-iac.",
+        "remarks": "Configuration contract in docs/08-build-deploy.md. The image and configuration contract are platform-neutral. The first deployment is ECS Fargate in AWS commercial, whose service definition is owned by sparc-iac; another platform's deployment brings its own inherited components.",
         "control-implementations": [
           {
             "uuid": "b82c7fe3-7726-500a-94a0-c2bd699ff5b3",
@@ -967,7 +967,7 @@
         {
           "uuid": "c8c3096a-6936-59eb-820d-c4bc860c7b44",
           "title": "AWS service component definitions",
-          "description": "Published by AWS Labs under Apache-2.0. Imported for component identity and description of the inherited platform layer. Its control implementations are keyed to AWS Security Hub control ids rather than to 800-53, so it carries no control attribution into this definition directly. SPARC owns that crosswalk and already ships a Security Hub to NIST 800-53 rev 5 converter; resolving the attribution is blocked on sparc#1103, where these definitions import as a document with zero controls and the converter has nothing to map.",
+          "description": "Published by AWS Labs under Apache-2.0. Imported for component identity and description of the inherited platform layer of the first deployment, AWS; another platform's deployment brings its own. Its control implementations are keyed to AWS Security Hub control ids rather than to 800-53, so it carries no control attribution into this definition directly. SPARC owns that crosswalk and already ships a Security Hub to NIST 800-53 rev 5 converter; resolving the attribution is blocked on sparc#1103, where these definitions import as a document with zero controls and the converter has nothing to map.",
           "rlinks": [
             {
               "href": "https://github.com/awslabs/oscal-content-for-aws-services",
@@ -988,7 +988,7 @@
         {
           "uuid": "13d667cd-96ae-54f4-bcc5-6bfda15158fd",
           "title": "Amazon EC2 Container Service \u2014 AWS component definition",
-          "description": "The ECS Fargate service, task definition and task role that run the Horizon container. AWS Labs component UUID ae216b2c-3e56-4578-8336-6443786a09a4.",
+          "description": "First deployment: the ECS Fargate service, task definition and task role that run the Horizon container. AWS Labs component UUID ae216b2c-3e56-4578-8336-6443786a09a4.",
           "rlinks": [
             {
               "href": "https://raw.githubusercontent.com/awslabs/oscal-content-for-aws-services/main/component-definitions/ecs.oscal.json",

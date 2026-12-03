@@ -240,15 +240,16 @@ Horizon inherits that pattern in both of its emit paths.
 
 ### TM-8 — Deployment surface
 
-The container is distroless, non-root, a static binary with no shell. The service holds
+The container is distroless, non-root, a static binary with no shell, and names no cloud:
+the deployment supplies the platform (#168). In the first deployment, AWS, the service holds
 one AWS identity, the task role. Terraform, the role scope, the bucket policy, the load
 balancer and the secret store are owned by `sparc-iac`; build, scan, SBOM and signature by
 `container-build-sign`.
 
 **Decision: accepted and inherited.** Recorded so the boundary is visible. Horizon's
 obligations are the container and configuration contract in `docs/08-build-deploy.md`, and
-`sparc-validate` executing the ECS Fargate and secrets baselines against the deployed
-service (X-5).
+`sparc-validate` executing the deployment's baselines against the deployed service (first:
+the ECS Fargate and secrets baselines, X-5).
 
 ### TM-9 — A signature fails on a document nobody tampered with
 
@@ -445,6 +446,7 @@ how long it lasted.
 | 2026-11-19 | #124 — **the first outbound call to SPARC.** `internal/sparc` pulls SSP, SAP, SAR and POA&M OSCAL from SPARC's `/api/v1` over HTTPS (TLS 1.2 or later, system roots, no http on any host, no off-host redirects) with a **Bearer token** Horizon now holds, read from an owner-only file. `docs/02` and `docs/08` said mTLS with a CA bundle; SPARC's API takes Bearer tokens, and the owner ruled out mTLS (unless FedRAMP requires it), a per-deployment CA file, and plain http even for tests. Separately, a SPARC SSP's boundary node is now keyed by SPARC's `parent-uuid` rather than the SSP document uuid | **Judgement call.** Trust boundary: Horizon gains a credential to SPARC and trusts SPARC's TLS identity through the system roots. Who may assert into the boundary is unchanged, because `sparcpull` writes demo input for the local mock and verifies no signature, so it is not TM-1's ingestion path | **No.** TM-1's signature-before-parse requirement still governs ingestion and is untouched: nothing here feeds a ledger. A boundary id taken from a document prop is document content deciding a node identity, which is TM-1's territory: two SSPs claiming one id are reported and kept apart (`duplicate-boundary`) rather than merged | **Logged.** For the P1-exit checkpoint: the token as an asset (custody, rotation, S2), the system-roots trust decision pending SPARC's trust-store model, and whether a prop-declared node identity needs the signature TM-1 requires before it may bind roles in the service |
 | 2026-12-03 | #156 — **a party's `external-ids` now decide which signed-in user holds its roles.** `internal/tree` reads `(issuer, subject)` from `external-ids` under an operator-configured issuer, matched exactly; `internal/authz.Party` resolves a subject to one party or to none. #155, the day before, made `sparcpull` report every grant a pull adds or removes, and #156 adds repoints | A change to how roles are derived from documents | **No, it extends TM-1.** TM-1 says a document edit is a privilege grant; this adds a second edit that is one. Changing a bound party's `external-ids` hands its roles to another user while `responsible-parties` stays the same. Bounded by: only configured issuers count; a subject two parties claim, or a party two SSPs declare differently, identifies no one; `sparcpull` reports the repoint as a grant change | **Logged.** For the P1-exit checkpoint: TM-1's signature requirement must cover `parties` (and their `external-ids`) as role content, not only `responsible-parties` (sparc#1423 signs the whole export, which does); and whether a repoint is its own ledger event type in P2 |
 | 2026-12-03 | #161 — **a system's roles are held by the parties its component's `responsible-roles` names**, not by the component. Until now the component's own uuid was bound as the holder, so a person a system named as its owner got nothing there unless they also held the role at the boundary, and nothing reported it | A change to how roles are derived from documents | **No, it narrows a gap TM-1 implies.** More people can now hold a role at a system, and only where a component names them; `unknown-party`, `unheld-role` and the identity checks (#156) cover them. In the fixtures every component names the boundary's own system owner, so no one's effective visibility changed: the persona goldens are unchanged | **Logged.** For the P1-exit checkpoint: `sparcpull`'s grant detector (#155) read `metadata.responsible-parties` only, so a system-tier grant change was not reported apart from content edits. **Addressed by #166** the same day: component `responsible-roles` grants are read and reported, naming their component |
+| 2026-12-03 | #168 — **the deployment reframed as platform-neutral.** TM-8 assumed one deployment, ECS Fargate in AWS commercial; it now reads as the first of several, each supplying its own platform and inherited controls. No code or image changed | **Judgement call.** Who may assert into the boundary is unchanged, and no deployment was added, so arguably no trigger; logged because TM-8's subject widened | **No.** TM-8's AWS analysis stands for the AWS deployment | **Logged.** For the P1-exit checkpoint: a deployment on another platform is a new deployment surface and fires TM-8 in its own right |
 
 ### What went wrong with this ledger, recorded rather than fixed quietly
 

@@ -60,7 +60,13 @@ joined the estate: its `deploy/terraform/` and `deploy/helm/` sketch is
 **superseded** — all AWS Terraform lives in `sparc-iac`, and Kubernetes is not a
 prototype target — and the image is built, scanned, signed, and published by
 `container-build-sign`'s pipeline rather than by a hand-rolled Dockerfile build.
-The deployment target is **ECS Fargate in AWS commercial**.
+The deliverables are platform-neutral: the signed OCI image, the CLI binaries
+(#165), and the `HORIZON_*` configuration contract, none of which names a cloud.
+Horizon must run wherever SPARC runs (AWS EC2 or ECS, Azure, on premises).
+**ECS Fargate in AWS commercial is the PoC's first deployment, not the design**:
+platform specifics live in the deployment (`sparc-iac` for AWS), never in the code
+or the image, and a change that would tie Horizon to one platform (a cloud SDK in
+the service, a provider-specific secret or storage API) is flagged when proposed.
 
 **That pipeline runs here as a ported copy, not as a call.** This repository is
 public (2026-09-28) and `container-build-sign` is internal, and a public repository

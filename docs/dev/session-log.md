@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-03 (#168). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-03 (#170). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,16 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-03 — #170 — `feature/170_go_jobs_on_runner`
+
+**In flight:** nothing unpushed once the PR is open. Owner: review and merge.
+
+**Owner decision, 2026-12-03:** the repository's pins stay the version of record (they drive the local gate), and CI asserts the runner image matches them. The rejected alternative was trusting the runner and dropping the CI pins, which lets the local gate and CI drift apart silently.
+
+**Measured in v0.12.0:** Go 1.27.4 with gcc and `CGO_ENABLED=1`, golangci-lint 2.15.0, actionlint 1.7.12, govulncheck 1.10.0, shellcheck 0.12.0, jq, gawk, uid 1001. The last two disagreed with our pins (1.9.0, 0.10.0), so the pins moved.
 
 ---
 

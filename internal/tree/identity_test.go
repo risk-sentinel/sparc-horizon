@@ -201,3 +201,35 @@ func TestSubjectsDoNotDependOnLoadOrder(t *testing.T) {
 		}
 	}
 }
+
+// The same subjects in another order, in a second SSP, are not drift.
+func TestAPartyListingItsSubjectsInAnotherOrderIsNotDrift(t *testing.T) {
+	ssps, parties := mapped(t)
+	party := parties[0]
+	a := oscal.PartyExternalIdentifier{Scheme: testIssuer, ID: "a"}
+	z := oscal.PartyExternalIdentifier{Scheme: testIssuer, ID: "z"}
+	setIDs(ssps, party, a, z)
+	var declared oscal.Party
+	var home *oscal.SystemSecurityPlan
+	for _, ssp := range ssps {
+		for _, p := range *ssp.Metadata.Parties {
+			if p.UUID == party {
+				home, declared = ssp, p
+			}
+		}
+	}
+	for _, other := range ssps {
+		if other == home {
+			continue
+		}
+		declared.ExternalIds = &[]oscal.PartyExternalIdentifier{z, a}
+		*other.Metadata.Parties = append(*other.Metadata.Parties, declared)
+		*other.Metadata.ResponsibleParties = append(*other.Metadata.ResponsibleParties,
+			oscal.ResponsibleParty{RoleId: string(ISSO), PartyUuids: []string{party}})
+		break
+	}
+	res := buildIssuers(t, ssps, testIssuer)
+	if len(res.Findings) != 0 || len(res.Subjects[party]) != 2 {
+		t.Errorf("findings %+v, subjects %v", res.Findings, res.Subjects[party])
+	}
+}

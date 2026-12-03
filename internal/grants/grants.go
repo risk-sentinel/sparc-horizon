@@ -57,33 +57,47 @@ func Read(b []byte) (Set, error) {
 	s := Set{grants: map[Grant]bool{}, names: map[string]string{}, ids: map[string][]string{}}
 	if ssp.Metadata.Parties != nil {
 		for _, p := range *ssp.Metadata.Parties {
-			s.names[p.UUID] = p.Name
-			if p.ExternalIds != nil {
-				for _, e := range *p.ExternalIds {
-					s.ids[p.UUID] = append(s.ids[p.UUID], e.Scheme+" "+e.ID)
-				}
-				sort.Strings(s.ids[p.UUID])
-			}
+			s.addParty(p)
 		}
 	}
 	if ssp.Metadata.ResponsibleParties == nil {
 		return s, nil
 	}
 	for i, rp := range *ssp.Metadata.ResponsibleParties {
-		if rp.RoleId == "" {
-			return Set{}, fmt.Errorf("grants: responsible-parties[%d] has no role-id", i)
-		}
-		if len(rp.PartyUuids) == 0 {
-			return Set{}, fmt.Errorf("grants: responsible-parties[%d] (%s) names no party", i, rp.RoleId)
-		}
-		for _, party := range rp.PartyUuids {
-			if party == "" {
-				return Set{}, fmt.Errorf("grants: responsible-parties[%d] (%s) has an empty party-uuid", i, rp.RoleId)
-			}
-			s.grants[Grant{Role: rp.RoleId, Party: party}] = true
+		if err := s.addGrants(i, rp); err != nil {
+			return Set{}, err
 		}
 	}
 	return s, nil
+}
+
+// addParty records a party's name and its external-ids, as "scheme id" sorted.
+func (s Set) addParty(p oscal.Party) {
+	s.names[p.UUID] = p.Name
+	if p.ExternalIds == nil {
+		return
+	}
+	for _, e := range *p.ExternalIds {
+		s.ids[p.UUID] = append(s.ids[p.UUID], e.Scheme+" "+e.ID)
+	}
+	sort.Strings(s.ids[p.UUID])
+}
+
+// addGrants records one responsible-parties entry, the i-th, or refuses it.
+func (s Set) addGrants(i int, rp oscal.ResponsibleParty) error {
+	if rp.RoleId == "" {
+		return fmt.Errorf("grants: responsible-parties[%d] has no role-id", i)
+	}
+	if len(rp.PartyUuids) == 0 {
+		return fmt.Errorf("grants: responsible-parties[%d] (%s) names no party", i, rp.RoleId)
+	}
+	for _, party := range rp.PartyUuids {
+		if party == "" {
+			return fmt.Errorf("grants: responsible-parties[%d] (%s) has an empty party-uuid", i, rp.RoleId)
+		}
+		s.grants[Grant{Role: rp.RoleId, Party: party}] = true
+	}
+	return nil
 }
 
 // Op says which way a grant changed.

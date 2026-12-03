@@ -86,16 +86,30 @@ func (b *builder) sawParty(p oscal.Party, src string) {
 // NIST: AC-2 — who holds a role is a consequence of the documents: a subject
 // identifies a party only where the documents say so, and only one party.
 func (b *builder) resolveSubjects() map[string][]Subject {
-	ids := b.ids
-	if !ids.enabled() {
+	if !b.ids.enabled() {
 		return nil
 	}
-	claims := map[Subject][]string{}
-	for _, party := range ids.order {
-		if ids.drifted[party] {
+	conflicted := b.conflictedSubjects()
+	out := map[string][]Subject{}
+	for _, party := range b.ids.order {
+		keep := b.ids.usable(party, conflicted)
+		if len(keep) == 0 {
+			b.note(FindingUnmappedParty, b.ids.first[party],
+				"party %s holds a role and no subject from a trusted issuer identifies it, so no one signed in can exercise it", party)
 			continue
 		}
-		for _, s := range ids.seen[party] {
+		out[party] = keep
+	}
+	return out
+}
+
+// conflictedSubjects returns, and reports, every subject more than one party
+// claims. A drifted party claims nothing: it has already lost its subjects.
+func (b *builder) conflictedSubjects() map[Subject]bool {
+	ids := b.ids
+	claims := map[Subject][]string{}
+	for _, party := range ids.order {
+		for _, s := range ids.usable(party, nil) {
 			claims[s] = append(claims[s], party)
 		}
 	}
@@ -107,25 +121,22 @@ func (b *builder) resolveSubjects() map[string][]Subject {
 				"subject %s from %s is claimed by parties %v; it identifies none of them", s.Sub, s.Issuer, parties)
 		}
 	}
+	return conflicted
+}
 
-	out := map[string][]Subject{}
-	for _, party := range ids.order {
-		var keep []Subject
-		if !ids.drifted[party] {
-			for _, s := range ids.seen[party] {
-				if !conflicted[s] {
-					keep = append(keep, s)
-				}
-			}
-		}
-		if len(keep) == 0 {
-			b.note(FindingUnmappedParty, ids.first[party],
-				"party %s holds a role and no subject from a trusted issuer identifies it, so no one signed in can exercise it", party)
-			continue
-		}
-		out[party] = keep
+// usable is the subjects a party keeps: none if it drifted, and none that is
+// conflicted.
+func (ids *identities) usable(party string, conflicted map[Subject]bool) []Subject {
+	if ids.drifted[party] {
+		return nil
 	}
-	return out
+	var keep []Subject
+	for _, s := range ids.seen[party] {
+		if !conflicted[s] {
+			keep = append(keep, s)
+		}
+	}
+	return keep
 }
 
 func sortedSubjects(m map[Subject][]string) []Subject {

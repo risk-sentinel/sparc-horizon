@@ -209,3 +209,17 @@ func TestAnUnboundPartysExternalIDsAreNotAGrantChange(t *testing.T) {
 		t.Errorf("an unbound party's external-ids reported %+v", got)
 	}
 }
+
+// The same external-ids in another order name the same users: no repoint.
+func TestReorderedExternalIDsAreNotARepoint(t *testing.T) {
+	const so = "ca3593e0-7813-5676-a0ee-012cc44e8fb8"
+	two := func(a, b string) string {
+		ssp := fixtureSSP(t)
+		i := strings.Index(ssp, `"parties"`)
+		j := strings.Index(ssp[i:], `"uuid": "`+so+`"`)
+		return ssp[:i+j] + `"external-ids": [{"scheme": "https://idp.fixtures.example", "id": "` + a + `"}, {"scheme": "https://idp.fixtures.example", "id": "` + b + `"}], ` + ssp[i+j:]
+	}
+	if got := Diff(mustRead(t, two("alice", "alice-admin")), mustRead(t, two("alice-admin", "alice"))); len(got) != 0 {
+		t.Errorf("a reorder reported %+v", got)
+	}
+}

@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-03 (#161). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-03 (#166). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,16 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-03 — #165, #166 — `feature/166_component_grants`
+
+**In flight:** nothing unpushed once the PR is open. Owner: review and merge.
+
+**Owner direction, 2026-12-03:** Horizon must be deployable wherever SPARC runs (EC2, Azure, on premises), not only ECS Fargate, once PoC work is done. `CLAUDE.md`, `docs/08-build-deploy.md` and the S2 epic (#22) still name Fargate as *the* target; reframing them is not done yet. #165 (signed `sparcpull` and `treereport` binaries per release) was filed in that frame, with two owner calls open: whether the release pattern belongs upstream in container-build-sign, and FIPS (`GOFIPS140`) for binaries and image.
+
+**Measured:** the fixture SSP `ssp-bgm-grants.json` now reads as 6 grants, not 3: its three components each name the boundary's system owner. A first pull of it prints 6 grant lines, and a repoint of that person 4.
 
 ---
 

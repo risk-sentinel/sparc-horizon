@@ -1,7 +1,8 @@
 // Package grants reads the role grants an SSP declares and says how two sets
-// of them differ (#155).
+// of them differ (#155, #166).
 //
-// Horizon derives authority from metadata.responsible-parties, so an SSP edit
+// Horizon derives authority from metadata.responsible-parties, and at the
+// system tier from each component's responsible-roles (#161), so an SSP edit
 // can be a privilege grant. TM-1 requires such a change to be reviewable on
 // its own, apart from content edits; this package is the detector the P2
 // ledger event will consume. It decodes exactly as internal/view does, into
@@ -19,10 +20,13 @@ import (
 	oscal "github.com/defenseunicorns/go-oscal/src/types/oscal-1-2-3"
 )
 
-// Grant is one role held by one party, as responsible-parties declares it.
+// Grant is one role held by one party. Component is the component whose
+// responsible-roles declares it, or empty for metadata.responsible-parties:
+// the same party holding the same role at two systems is two grants.
 type Grant struct {
-	Role  string `json:"role"`
-	Party string `json:"party"`
+	Role      string `json:"role"`
+	Party     string `json:"party"`
+	Component string `json:"component,omitempty"`
 }
 
 // Set is the grants one SSP declares. The zero Set is an SSP that declares
@@ -60,15 +64,45 @@ func Read(b []byte) (Set, error) {
 			s.addParty(p)
 		}
 	}
-	if ssp.Metadata.ResponsibleParties == nil {
-		return s, nil
+	if ssp.Metadata.ResponsibleParties != nil {
+		for i, rp := range *ssp.Metadata.ResponsibleParties {
+			if err := s.addGrants(i, rp); err != nil {
+				return Set{}, err
+			}
+		}
 	}
-	for i, rp := range *ssp.Metadata.ResponsibleParties {
-		if err := s.addGrants(i, rp); err != nil {
+	for _, c := range ssp.SystemImplementation.Components {
+		if err := s.addComponentGrants(c); err != nil {
 			return Set{}, err
 		}
 	}
 	return s, nil
+}
+
+// addComponentGrants records the grants one component's responsible-roles
+// declares (#166), the system tier's source since #161. An entry naming no
+// party grants nothing and is valid OSCAL, so it is not refused: there is
+// nothing to compare. The tree reports it as unheld-role. An entry with an
+// empty role-id or an empty party-uuid is refused, as in responsible-parties.
+func (s Set) addComponentGrants(c oscal.SystemComponent) error {
+	if c.ResponsibleRoles == nil {
+		return nil
+	}
+	for i, rr := range *c.ResponsibleRoles {
+		if rr.RoleId == "" {
+			return fmt.Errorf("grants: component %s responsible-roles[%d] has no role-id", c.UUID, i)
+		}
+		if rr.PartyUuids == nil {
+			continue
+		}
+		for _, party := range *rr.PartyUuids {
+			if party == "" {
+				return fmt.Errorf("grants: component %s responsible-roles[%d] (%s) has an empty party-uuid", c.UUID, i, rr.RoleId)
+			}
+			s.grants[Grant{Role: rr.RoleId, Party: party, Component: c.UUID}] = true
+		}
+	}
+	return nil
 }
 
 // addParty records a party's name and its external-ids, as "scheme id" sorted.
@@ -125,8 +159,8 @@ type Change struct {
 
 // Diff returns the grants after holds that before does not (added), the
 // reverse (removed), and the grants both hold whose party's external-ids
-// changed (repointed): removed, repointed, added, each ordered by role and
-// then party. A party's name changing is not a grant change: the grant is to
+// changed (repointed): removed, repointed, added, each ordered by role, then
+// party, then component. A party's name changing is not a grant change: the grant is to
 // the party, and the external-ids say who that is.
 func Diff(before, after Set) []Change {
 	var out []Change
@@ -151,7 +185,10 @@ func Diff(before, after Set) []Change {
 		if a.Role != b.Role {
 			return a.Role < b.Role
 		}
-		return a.Party < b.Party
+		if a.Party != b.Party {
+			return a.Party < b.Party
+		}
+		return a.Component < b.Component
 	})
 	return out
 }

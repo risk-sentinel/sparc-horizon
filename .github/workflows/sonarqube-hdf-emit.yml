@@ -64,7 +64,7 @@ env:
   SONAR_HOST_URL: 'https://sonarcloud.io'
   REPO_SLUG: 'sparc-horizon'
   # ---- Pinned producers — bump deliberately --------------------------------
-  HDF_CLI_VERSION: v3.5.1
+  HDF_CLI_VERSION: v3.8.0
   SAF_VERSION: '1.6.0'
 
 jobs:

@@ -1,4 +1,4 @@
-# PORTED from risk-sentinel/container-build-sign:.github/actions/hdf-install/action.yml at bf604055e70e.
+# PORTED from risk-sentinel/container-build-sign:.github/actions/hdf-install/action.yml at a07c7da6f7c1.
 # MIT licence: .github/ported/LICENSE-container-build-sign. Provenance, digests and
 # the drift check: .github/ported/PROVENANCE.json, ported-workflow-drift.yml.
 #
@@ -28,7 +28,7 @@ description: >-
 
 inputs:
   version:
-    description: 'hdf-cli release tag, e.g. v3.7.0. Required — pass your own HDF_CLI_VERSION pin.'
+    description: 'hdf-cli release tag, e.g. v3.7.2. Required — pass your own HDF_CLI_VERSION pin.'
     required: true
 
 runs:

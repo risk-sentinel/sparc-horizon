@@ -39,7 +39,7 @@ env:
   SONAR_ORGANIZATION: 'risk-sentinel'
   SONAR_HOST_URL: 'https://sonarcloud.io'
   # Pinned; bump deliberately, together with sonarqube-hdf-emit.yml.
-  HDF_CLI_VERSION: v3.5.1
+  HDF_CLI_VERSION: v3.8.0
   HDF_FILE: 'sparc-horizon-pr-findings-hdf.json'
 
 jobs:

@@ -1,4 +1,4 @@
-# PORTED from risk-sentinel/container-build-sign:.github/workflows/sca-scan.yml at bf604055e70e.
+# PORTED from risk-sentinel/container-build-sign:.github/workflows/sca-scan.yml at a07c7da6f7c1.
 # MIT licence: .github/ported/LICENSE-container-build-sign. Provenance, digests and
 # the drift check: .github/ported/PROVENANCE.json, ported-workflow-drift.yml.
 #
@@ -36,7 +36,7 @@ env:
   GRYPE_VERSION: v0.118.0
   # Keep in sync with build-sign-publish.yml / sca-emit-images.yml /
   # sonarqube-hdf.yml. Used only by the HDF evidence steps below (#204).
-  HDF_CLI_VERSION: v3.7.0
+  HDF_CLI_VERSION: v3.8.0
 
 on:
   workflow_call:
@@ -111,7 +111,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download SBOM artifact
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: ${{ inputs.sbom_artifact }}
           path: sbom-input
@@ -130,7 +130,7 @@ jobs:
 
       - name: Grype scan (primary, SBOM-driven)
         id: grype
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           grype-version: ${{ env.GRYPE_VERSION }}
           sbom: ${{ steps.sbom.outputs.path }}
@@ -151,6 +151,7 @@ jobs:
           severity: ${{ inputs.severity_gate }}
           exit-code: '0'
           ignore-unfixed: false
+          cache: 'false'   # ~1 GiB per branch; it evicted the BuildKit layer cache
 
       # Second Trivy pass, for evidence rather than for the gate.
       #
@@ -181,6 +182,7 @@ jobs:
           scanners: vuln
           exit-code: '0'
           ignore-unfixed: false
+          cache: 'false'   # ~1 GiB per branch; it evicted the BuildKit layer cache
 
       - name: Reconcile findings against allow-list
         id: reconcile
@@ -452,19 +454,19 @@ jobs:
           else
             echo "::warning::grype produced no JSON at '${GRYPE_JSON}' — the conversion below will record input-missing"
           fi
-          if [ -f trivy-fs-evidence.json ]; then cp trivy-fs-evidence.json sca-reports/ || true; fi  # PORT(sparc-horizon): was A && B || C (SC2015)
+          if [ -f trivy-fs-evidence.json ]; then cp trivy-fs-evidence.json sca-reports/; fi
           ls -la sca-reports/
 
       - name: Install hdf-cli (pinned, checksum-verified)
         if: always() && inputs.emit_evidence
-        uses: ./.github/actions/hdf-install  # PORT(sparc-horizon): local copy; upstream pins @81ef7fd (#208)
+        uses: ./.github/actions/hdf-install  # PORT(sparc-horizon): local copy; upstream pins @c4ba069 (#208)
         with:
           version: ${{ env.HDF_CLI_VERSION }}
 
       - name: Grype results → labeled OHDF
         id: hdf_grype
         if: always() && inputs.emit_evidence
-        uses: ./.github/actions/hdf-evidence  # PORT(sparc-horizon): local copy; upstream pins @81ef7fd (#208)
+        uses: ./.github/actions/hdf-evidence  # PORT(sparc-horizon): local copy; upstream pins @c4ba069 (#208)
         with:
           from: grype
           input: sca-reports/grype-results.json
@@ -486,7 +488,7 @@ jobs:
       - name: Trivy JSON → labeled OHDF
         id: hdf_trivy
         if: always() && inputs.emit_evidence && inputs.secondary_signal
-        uses: ./.github/actions/hdf-evidence  # PORT(sparc-horizon): local copy; upstream pins @81ef7fd (#208)
+        uses: ./.github/actions/hdf-evidence  # PORT(sparc-horizon): local copy; upstream pins @c4ba069 (#208)
         with:
           from: trivy
           input: sca-reports/trivy-fs-evidence.json
@@ -510,7 +512,7 @@ jobs:
       - name: Write the provenance record
         id: evidence
         if: always() && inputs.emit_evidence
-        uses: ./.github/actions/evidence-provenance  # PORT(sparc-horizon): local copy; upstream pins @81ef7fd (#208)
+        uses: ./.github/actions/evidence-provenance  # PORT(sparc-horizon): local copy; upstream pins @c4ba069 (#208)
         with:
           lane: sca-source
           output: provenance.json
@@ -527,8 +529,8 @@ jobs:
         if: always()
         run: |
           mkdir -p sca-reports
-          if [ -f sca-summary.md ]; then cp sca-summary.md sca-reports/ || true; fi  # PORT(sparc-horizon): was A && B || C (SC2015)
-          if [ -f trivy-fs-results.json ]; then cp trivy-fs-results.json sca-reports/ || true; fi  # PORT(sparc-horizon): was A && B || C (SC2015)
+          if [ -f sca-summary.md ]; then cp sca-summary.md sca-reports/; fi
+          if [ -f trivy-fs-results.json ]; then cp trivy-fs-results.json sca-reports/; fi
           # grype-results.json and trivy-fs-evidence.json are already here — the
           # evidence steps stage them earlier so the recorded sha256 is of the
           # file that ships. Copy them again only when evidence was disabled.
@@ -540,8 +542,8 @@ jobs:
           # provenance.json is copied whether or not the conversions worked — that
           # record is the only thing distinguishing a clean scan from a broken
           # bridge, so it must never be the file that goes missing.
-          if [ -f provenance.json ]; then cp provenance.json sca-reports/ || true; fi  # PORT(sparc-horizon): was A && B || C (SC2015)
-          if [ -d hdf ]; then cp -r hdf sca-reports/ || true; fi  # PORT(sparc-horizon): was A && B || C (SC2015)
+          if [ -f provenance.json ]; then cp provenance.json sca-reports/; fi
+          if [ -d hdf ]; then cp -r hdf sca-reports/; fi
           ls -laR sca-reports/
 
       - name: Upload scan reports

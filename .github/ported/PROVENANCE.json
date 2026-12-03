@@ -1,35 +1,37 @@
 {
   "upstream": {
     "repo": "risk-sentinel/container-build-sign",
-    "commit": "bf604055e70e0b689e1cb80355e93f56828ce5cb",
+    "commit": "a07c7da6f7c146465ceda70ce1bf8c83b89c5cfc",
     "license": "MIT"
   },
   "ported": "2026-09-28",
   "issue": "sparc-horizon#84",
+  "resynced": "2026-12-02",
+  "resync_issue": "sparc-horizon#104",
   "files": [
     {
       "path": ".github/workflows/sbom-source.yml",
-      "upstream_sha256": "71e81f14ec803e3385eec20e93a0562dad3bec17d66d187f64c1ab78a310540a",
+      "upstream_sha256": "926137a47de9f1c9f60a63169cfb7acd9d2f0491409a6c5911788168728f0d8b",
       "modified": true
     },
     {
       "path": ".github/workflows/sca-scan.yml",
-      "upstream_sha256": "e73493879d66c943226025699ee45a0b8b953ddfefca7f5bbb53419a84a014f8",
+      "upstream_sha256": "59ff495afd684435b383cc173af92a307e1edb2e3213be32aafe98c54a51f40b",
       "modified": true
     },
     {
       "path": ".github/workflows/sca-emit-source.yml",
-      "upstream_sha256": "655c083ad73c7c0088dfee9f1e63ff542288ab232c56bdc02e0e6c3c7a4d2858",
+      "upstream_sha256": "1adac75c42fd9f9923eec695a85be55c1f8adfcb8fbf3d7743d2c99d3eb6fadd",
       "modified": true
     },
     {
       "path": ".github/actions/hdf-install/action.yml",
-      "upstream_sha256": "d82a17e43d4f08083d9b7bd3234cec7c92686756d662c5985bb4c59bfad4bd13",
+      "upstream_sha256": "b067ebcc82b27513ff1554bb7705fdc7f891bb9dd6d5b2405adcd0eee9dfac2a",
       "modified": true
     },
     {
       "path": ".github/actions/hdf-evidence/action.yml",
-      "upstream_sha256": "355825bf33fb82326d1592a1d542601bb08b85462558f9a6d12870481403ffb0",
+      "upstream_sha256": "6c69716562691d38e50c49fd740698b76a6f6daa8c6def49edd41b0b1f536fac",
       "modified": true
     },
     {

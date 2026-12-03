@@ -168,6 +168,7 @@ something nobody chose.
 |---|---|---|
 | Go | `go.mod`, and `docs/08-build-deploy.md`'s image | `ci.yml` compares the runner against `go.mod` |
 | `golangci-lint` | `tools/golangci-lint/go.mod` / `go.sum`, its own module (Dependabot `/tools/golangci-lint`), and `.golangci.yml` | `ci.yml` compares the reported version against the pin, then `golangci-lint config verify` and an enabled-linter count (#128) |
+| `cosign` (local) | `tools/cosign/go.mod` / `go.sum`, its own module, equal to `build-sign-publish.yml`'s `cosign-release` | Nothing automatic: bump the two together. `go -C tools/cosign install github.com/sigstore/cosign/v3/cmd/cosign` gives the release's cosign for `cosign verify` of an image before adopting it (#102) |
 | `shellcheck` | `SHELLCHECK_VERSION` + `SHELLCHECK_SHA256` in `contracts.yml` | The job compares the reported version against the pin (#40) |
 | `actionlint` | `tools/go.mod` / `tools/go.sum` (Dependabot `/tools`) | `contracts.yml` compares the reported version against the pin, then the canary fixture (#128) |
 | `govulncheck` | `tools/go.mod` / `tools/go.sum` (Dependabot `/tools`), shared with `actionlint` | `govulncheck.yml` asserts the scanner reports the locked version |

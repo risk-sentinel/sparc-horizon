@@ -288,3 +288,84 @@ func TestNilSSPIsRefused(t *testing.T) {
 		t.Error("Build accepted a nil SSP")
 	}
 }
+
+// #161: a component's responsible-roles name people, and each is checked the
+// way responsible-parties is.
+func firstRoleComponent(t *testing.T, ssps []*oscal.SystemSecurityPlan) (*oscal.SystemSecurityPlan, *oscal.SystemComponent) {
+	t.Helper()
+	for _, s := range ssps {
+		for i := range s.SystemImplementation.Components {
+			c := &s.SystemImplementation.Components[i]
+			if c.ResponsibleRoles != nil && len(*c.ResponsibleRoles) > 0 {
+				return s, c
+			}
+		}
+	}
+	t.Fatal("no fixture component declares a role")
+	return nil, nil
+}
+
+func TestSystemRolesBindThePeopleTheComponentNames(t *testing.T) {
+	res := build(t)
+	n := 0
+	for _, b := range res.Bindings {
+		if b.NodeType != System {
+			continue
+		}
+		n++
+		if b.PartyUUID == b.NodeID {
+			t.Errorf("system %s binds itself as %s", b.NodeID, b.Role)
+		}
+	}
+	if n != 20 {
+		t.Errorf("%d system bindings, want 20", n)
+	}
+}
+
+func TestAComponentNamingAnUndeclaredPartyIsReported(t *testing.T) {
+	ssps := loadSSPs(t)
+	_, comp := firstRoleComponent(t, ssps)
+	(*comp.ResponsibleRoles)[0].PartyUuids = &[]string{"33333333-3333-5333-8333-333333333333"}
+	res, err := Build(ssps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kinds(res)[FindingUnknownParty] != 1 {
+		t.Errorf("findings %+v", res.Findings)
+	}
+	for _, b := range res.Bindings {
+		if b.PartyUUID == "33333333-3333-5333-8333-333333333333" {
+			t.Error("the undeclared party was bound")
+		}
+	}
+}
+
+func TestAComponentRoleNamingNoOneIsReportedAndNotCarried(t *testing.T) {
+	ssps := loadSSPs(t)
+	_, comp := firstRoleComponent(t, ssps)
+	(*comp.ResponsibleRoles)[0].PartyUuids = nil
+	res, err := Build(ssps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kinds(res)[FindingUnheldRole] != 1 {
+		t.Errorf("findings %+v", res.Findings)
+	}
+	var node *Node
+	var find func(*Node)
+	find = func(n *Node) {
+		if n.ID == comp.UUID {
+			node = n
+		}
+		for _, c := range n.Children {
+			find(c)
+		}
+	}
+	find(res.Root)
+	if node == nil {
+		t.Fatal("the system node went missing")
+	}
+	if len(node.Roles) != 0 {
+		t.Errorf("a role no one holds is still carried: %v", node.Roles)
+	}
+}

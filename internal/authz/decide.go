@@ -26,6 +26,26 @@ func (a *Authorizer) Visible(party, nodeID string) bool {
 	return a.holdsAtOrAbove(party, nodeID)
 }
 
+// Party returns the party a signed-in subject is, from the external-ids the
+// documents declare under a trusted issuer (#156, option a). Every decision
+// below takes the party it returns.
+//
+// An unknown subject, and one two parties claim, both return false. Neither is
+// resolved by anything else a document carries, an email or a name: those are
+// not what the identity provider vouches for, and a guess here grants a role.
+//
+// NIST: IA-2, IA-8 — a user is identified to Horizon only by the (issuer,
+// subject) pair the identity provider asserts, matched exactly.
+// NIST: AC-2 — which user holds a role follows the documents, not an account
+// store.
+func (a *Authorizer) Party(issuer, sub string) (string, bool) {
+	if issuer == "" || sub == "" {
+		return "", false
+	}
+	p, ok := a.party[tree.Subject{Issuer: issuer, Sub: sub}]
+	return p, ok
+}
+
 // holdsAtOrAbove walks from the node toward the root. Inheritance is DOWNWARD,
 // so a binding anywhere on the path from this node up to the root grants it —
 // which is the same statement read from the other end.

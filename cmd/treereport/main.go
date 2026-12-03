@@ -11,6 +11,9 @@
 // sparcpull. Like sparcpull, it reads demo input and verifies no signature;
 // ingestion is TM-1's, in P2.
 //
+// With -issuer, each role holder's party external-ids under that OIDC issuer
+// are checked, and a role holder no subject identifies is reported (#156).
+//
 // Exit status: 0 when nothing is wrong, 1 when anything is (informational
 // tree findings do not count), 2 on a usage error or a folder that cannot be
 // read as a set.
@@ -49,8 +52,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	asJSON := fl.Bool("json", false, "write the report as JSON")
 	aliases := view.RoleAliases{}
 	fl.Var(aliases, "role-alias", "map a document role-id onto a contract role, e.g. owner=system-owner (repeatable)")
+	var issuers view.Issuers
+	fl.Var(&issuers, "issuer", "a trusted OIDC issuer URL; party external-ids under it identify users, and role holders no subject identifies are reported (repeatable)")
 	fl.Usage = func() {
-		_, _ = fmt.Fprintln(stderr, "usage: treereport [-json] [-role-alias doc-role=contract-role ...] DIR")
+		_, _ = fmt.Fprintln(stderr, "usage: treereport [-json] [-role-alias doc-role=contract-role ...] [-issuer URL ...] DIR")
 		fl.PrintDefaults()
 	}
 	if err := fl.Parse(args); err != nil {
@@ -64,7 +69,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	r, err := build(fl.Arg(0), aliases)
+	r, err := build(fl.Arg(0), view.Options{RoleAliases: aliases, Issuers: issuers})
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "treereport:", err)
 		return 2
@@ -86,7 +91,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 // build reads dir through an os.Root, so nothing under it reaches outside.
-func build(dir string, aliases view.RoleAliases) (report, error) {
+func build(dir string, opts view.Options) (report, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return report{}, err
@@ -96,7 +101,7 @@ func build(dir string, aliases view.RoleAliases) (report, error) {
 	if err != nil {
 		return report{}, err
 	}
-	v, err := view.New(set, view.Options{RoleAliases: aliases})
+	v, err := view.New(set, opts)
 	if err != nil {
 		// No SSP, or no federation party: there is no tree to report on.
 		// What did load is still worth seeing, so the load problems go with

@@ -18,6 +18,7 @@ type builder struct {
 	seenSystem map[string]string // system-id -> the SSP that claimed it first
 	boundaryID map[string]string // SSP uuid -> boundary node id (BoundaryIDs)
 	aliases    map[string]Role
+	ids        *identities
 	// implicit is true when no SSP in the set names a federation, so a lone
 	// organization goes under LocalFederation. In a set where any document
 	// names one, a lone organization party is a document missing its
@@ -45,6 +46,7 @@ func BuildWith(ssps []*oscal.SystemSecurityPlan, opts Options) (Result, error) {
 		orgs:       map[string]*Node{},
 		seenSystem: map[string]string{},
 		aliases:    opts.RoleAliases,
+		ids:        newIdentities(opts.Issuers),
 		implicit:   !anyNamesFederation(ssps),
 	}
 
@@ -73,7 +75,8 @@ func BuildWith(ssps []*oscal.SystemSecurityPlan, opts Options) (Result, error) {
 	sortTree(b.federation)
 
 	sortBindings(b.bindings)
-	return Result{Root: b.federation, Bindings: b.bindings, Findings: b.findings}, nil
+	subjects := b.resolveSubjects()
+	return Result{Root: b.federation, Bindings: b.bindings, Subjects: subjects, Findings: b.findings}, nil
 }
 
 func (b *builder) note(kind, source, format string, args ...any) {

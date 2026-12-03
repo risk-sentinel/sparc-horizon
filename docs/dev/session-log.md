@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-03 (#155). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-03 (#156). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,25 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-03 — #156 — `feature/156_oidc_external_ids`
+
+**In flight:** nothing unpushed once the PR is open. Owner: review and merge. Then the new CBS pins and the dev-sec-ops-baseline update the owner reported mid-session (check whether it fixes dev-sec-ops-baseline#98), on their own branch.
+
+**Found by building it:**
+- **System-tier roles can never be held by a signed-in user.** `componentRoles` binds the component's own uuid as the party, so there is no person whose `external-ids` could name it. A test that counted bindings rather than `responsible-parties` caught it: 41 bindings, 21 parties. Not changed here; whether a system owner at the system tier should be a party is a design question for the owner.
+- **An `external-ids` edit is a privilege grant**, so the grant detector reports it (`repointed`), and the threat model's ledger records the firing.
+
+**Open questions for the owner:**
+- `unmapped-party` counts against a folder, like `unknown-role`. Every live SPARC export reports it for every role holder until sparc#1422 ships.
+- Which issuers a deployment trusts for non-organisational users (IA-8) is configuration with no documented decision.
+
+**Alternatives rejected:**
+- Reading every `external-ids` scheme as an issuer. A document could then introduce an identity provider of its own; only operator-configured issuers count, matched exactly, with no trailing-slash or case normalisation.
+- Resolving a contested subject to the first party read. An authorization decision must not depend on load order.
+- Adding `external-ids` to the fixtures. It would change the frozen fixture set and its goldens for a field the mock does not use; the tests plant them instead.
 
 ---
 

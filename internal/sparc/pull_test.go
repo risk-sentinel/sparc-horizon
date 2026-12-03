@@ -308,3 +308,20 @@ func TestAnUnreadableSSPAboutToBePrunedStopsThePrune(t *testing.T) {
 		t.Errorf("the unreadable SSP was pruned: %v", err)
 	}
 }
+
+// #156: the system owner keeps the role while the user it names changes.
+func TestARepointedPartyIsReported(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "o")
+	ssp := grantSSP(t)
+	idFor := func(id string) string {
+		i := strings.Index(ssp, `"parties"`)
+		j := strings.Index(ssp[i:], `"uuid": "ca3593e0-7813-5676-a0ee-012cc44e8fb8"`)
+		return ssp[:i+j] + `"external-ids": [{"scheme": "https://idp.example", "id": "` + id + `"}], ` + ssp[i+j:]
+	}
+	pullBodies(t, out, map[string]string{"bgm": idFor("alice")})
+	code, log := pullBodies(t, out, map[string]string{"bgm": idFor("mallory")})
+	lines := grantLines(log)
+	if code != 0 || len(lines) != 1 || !strings.HasPrefix(lines[0], "grant repointed ssp-bgm.json system-owner ca3593e0-7813-5676-a0ee-012cc44e8fb8 \"") {
+		t.Errorf("exit %d, lines %q", code, lines)
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 
 	oscal "github.com/defenseunicorns/go-oscal/src/types/oscal-1-2-3"
@@ -29,6 +30,9 @@ type Grant struct {
 type Set struct {
 	grants map[Grant]bool
 	names  map[string]string
+	// ids is party UUID -> its external-ids, as "scheme id" sorted. Who a
+	// party is decides who holds its grants (#156, option a).
+	ids map[string][]string
 }
 
 // Len is the number of distinct grants.
@@ -50,40 +54,64 @@ func Read(b []byte) (Set, error) {
 	if ssp == nil {
 		return Set{}, ErrNotSSP
 	}
-	s := Set{grants: map[Grant]bool{}, names: map[string]string{}}
+	s := Set{grants: map[Grant]bool{}, names: map[string]string{}, ids: map[string][]string{}}
 	if ssp.Metadata.Parties != nil {
 		for _, p := range *ssp.Metadata.Parties {
-			s.names[p.UUID] = p.Name
+			s.addParty(p)
 		}
 	}
 	if ssp.Metadata.ResponsibleParties == nil {
 		return s, nil
 	}
 	for i, rp := range *ssp.Metadata.ResponsibleParties {
-		if rp.RoleId == "" {
-			return Set{}, fmt.Errorf("grants: responsible-parties[%d] has no role-id", i)
-		}
-		if len(rp.PartyUuids) == 0 {
-			return Set{}, fmt.Errorf("grants: responsible-parties[%d] (%s) names no party", i, rp.RoleId)
-		}
-		for _, party := range rp.PartyUuids {
-			if party == "" {
-				return Set{}, fmt.Errorf("grants: responsible-parties[%d] (%s) has an empty party-uuid", i, rp.RoleId)
-			}
-			s.grants[Grant{Role: rp.RoleId, Party: party}] = true
+		if err := s.addGrants(i, rp); err != nil {
+			return Set{}, err
 		}
 	}
 	return s, nil
 }
 
+// addParty records a party's name and its external-ids, as "scheme id" sorted.
+func (s Set) addParty(p oscal.Party) {
+	s.names[p.UUID] = p.Name
+	if p.ExternalIds == nil {
+		return
+	}
+	for _, e := range *p.ExternalIds {
+		s.ids[p.UUID] = append(s.ids[p.UUID], e.Scheme+" "+e.ID)
+	}
+	sort.Strings(s.ids[p.UUID])
+}
+
+// addGrants records one responsible-parties entry, the i-th, or refuses it.
+func (s Set) addGrants(i int, rp oscal.ResponsibleParty) error {
+	if rp.RoleId == "" {
+		return fmt.Errorf("grants: responsible-parties[%d] has no role-id", i)
+	}
+	if len(rp.PartyUuids) == 0 {
+		return fmt.Errorf("grants: responsible-parties[%d] (%s) names no party", i, rp.RoleId)
+	}
+	for _, party := range rp.PartyUuids {
+		if party == "" {
+			return fmt.Errorf("grants: responsible-parties[%d] (%s) has an empty party-uuid", i, rp.RoleId)
+		}
+		s.grants[Grant{Role: rp.RoleId, Party: party}] = true
+	}
+	return nil
+}
+
 // Op says which way a grant changed.
 type Op string
 
-// The two directions. A role moved from one party to another is one of each,
-// because that is two privilege changes: one party loses it, another gains it.
+// The two directions, and a third. A role moved from one party to another is
+// one removed and one added, because that is two privilege changes: one party
+// loses it, another gains it. Repointed is a party that keeps its role while
+// its external-ids change: the grant is unchanged on paper, and a different
+// person now holds it.
 const (
-	Added   Op = "added"
-	Removed Op = "removed"
+	Added     Op = "added"
+	Removed   Op = "removed"
+	Repointed Op = "repointed"
 )
 
 // Change is one grant that one set holds and the other does not. Name is the
@@ -95,9 +123,11 @@ type Change struct {
 	Name string `json:"name,omitempty"`
 }
 
-// Diff returns the grants after holds that before does not (added) and the
-// reverse (removed), removed first, each ordered by role and then party.
-// A party's name changing is not a grant change: the grant is to the party.
+// Diff returns the grants after holds that before does not (added), the
+// reverse (removed), and the grants both hold whose party's external-ids
+// changed (repointed): removed, repointed, added, each ordered by role and
+// then party. A party's name changing is not a grant change: the grant is to
+// the party, and the external-ids say who that is.
 func Diff(before, after Set) []Change {
 	var out []Change
 	for g := range before.grants {
@@ -108,12 +138,15 @@ func Diff(before, after Set) []Change {
 	for g := range after.grants {
 		if !before.grants[g] {
 			out = append(out, Change{Op: Added, Grant: g, Name: after.names[g.Party]})
+		} else if !slices.Equal(before.ids[g.Party], after.ids[g.Party]) {
+			out = append(out, Change{Op: Repointed, Grant: g, Name: after.names[g.Party]})
 		}
 	}
+	rank := map[Op]int{Removed: 0, Repointed: 1, Added: 2}
 	sort.Slice(out, func(i, j int) bool {
 		a, b := out[i], out[j]
 		if a.Op != b.Op {
-			return a.Op == Removed
+			return rank[a.Op] < rank[b.Op]
 		}
 		if a.Role != b.Role {
 			return a.Role < b.Role

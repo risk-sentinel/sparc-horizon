@@ -90,6 +90,18 @@ const (
 	// FindingImplicitFederation is informational: an SSP named one organization
 	// and no federation above it, so the tree placed it under LocalFederation.
 	FindingImplicitFederation = "implicit-federation"
+	// The three below are reported only when Options.Issuers is set, because
+	// without a trusted issuer no subject is read at all (#156).
+	//
+	// FindingSubjectConflict: one (issuer, subject) is claimed by two parties.
+	// Neither keeps it, so the subject resolves to nobody.
+	FindingSubjectConflict = "subject-conflict"
+	// FindingSubjectDrift: one party declares different subjects in two SSPs.
+	// It keeps none, because which document is right is not the tree's call.
+	FindingSubjectDrift = "subject-drift"
+	// FindingUnmappedParty: a party holds a role and no subject resolves to
+	// it, so no signed-in user can exercise the role.
+	FindingUnmappedParty = "unmapped-party"
 )
 
 // Informational reports whether a finding kind records how the tree was built
@@ -115,6 +127,20 @@ type Options struct {
 	// "owner" for the system owner). The mapping is the operator's statement,
 	// not something inferred: an unmapped unknown role is still reported.
 	RoleAliases map[string]Role
+	// Issuers are the OIDC issuers whose subjects identify a party. A party's
+	// external-ids are read only where the scheme is one of these, exactly as
+	// written, so a document cannot introduce an issuer of its own. Empty,
+	// no subject is read and no subject finding is reported: the prototype
+	// mock picks a party directly and signs no one in (#156).
+	Issuers []string
+}
+
+// Subject is an OIDC identity: the issuer, and the subject it issued. It is
+// read from a party's external-ids, where the scheme is the issuer and the id
+// is the subject (docs/10-risks-decisions.md, option a, decided 2026-12-03).
+type Subject struct {
+	Issuer string `json:"issuer"`
+	Sub    string `json:"sub"`
 }
 
 // Binding is one party holding one role at one node.
@@ -139,5 +165,8 @@ type Binding struct {
 type Result struct {
 	Root     *Node     `json:"root"`
 	Bindings []Binding `json:"bindings,omitempty"`
-	Findings []Finding `json:"findings,omitempty"`
+	// Subjects is party UUID -> the subjects that identify it, for each party
+	// holding a role. Kept beside the tree for the reason Bindings is.
+	Subjects map[string][]Subject `json:"subjects,omitempty"`
+	Findings []Finding            `json:"findings,omitempty"`
 }

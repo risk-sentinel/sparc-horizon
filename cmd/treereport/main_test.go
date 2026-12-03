@@ -199,3 +199,38 @@ func TestTheReportWritesNothingIntoTheFolder(t *testing.T) {
 		t.Errorf("%d entries before, %d after", len(before), len(after))
 	}
 }
+
+// #156: with a trusted issuer, a role holder no subject identifies is
+// reported. The fixtures carry no external-ids, as SPARC's exports do not
+// until sparc#1422, so every role holder is.
+func TestAnIssuerReportsRoleHoldersNoSubjectIdentifies(t *testing.T) {
+	code, out, _ := runIt(t, "-json", "-issuer", "https://idp.fixtures.example", "../../fixtures")
+	if code != 1 {
+		t.Fatalf("exit %d, want 1", code)
+	}
+	r := decode(t, out)
+	n := 0
+	for _, f := range r.Findings {
+		if f.Kind == tree.FindingUnmappedParty {
+			n++
+			if !strings.HasPrefix(filepath.Base(f.Path), "ssp-") {
+				t.Errorf("finding names %q, want the SSP's file", f.Path)
+			}
+		}
+	}
+	if n == 0 || r.Failing != n {
+		t.Errorf("%d unmapped-party findings, %d failing: %+v", n, r.Failing, r.Findings)
+	}
+	// Without -issuer the same folder is clean: identity is not evaluated.
+	if code, _, _ := runIt(t, "../../fixtures"); code != 0 {
+		t.Errorf("without -issuer: exit %d", code)
+	}
+}
+
+func TestAnIssuerMustBeAnHTTPSURL(t *testing.T) {
+	for _, bad := range []string{"http://idp.example", "idp.example", "https://", ""} {
+		if code, _, _ := runIt(t, "-issuer", bad, "../../fixtures"); code != 2 {
+			t.Errorf("-issuer %q: exit %d, want 2", bad, code)
+		}
+	}
+}

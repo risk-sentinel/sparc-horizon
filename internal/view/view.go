@@ -21,6 +21,8 @@ type Options struct {
 	// RoleAliases maps a document's role-id onto a contract role. See
 	// tree.Options.
 	RoleAliases map[string]tree.Role
+	// Issuers are the trusted OIDC issuers. See tree.Options.
+	Issuers []string
 }
 
 // View answers the read endpoints over one document set.
@@ -73,7 +75,7 @@ func (v *View) buildTree(opts Options) error {
 	for _, b := range v.links.boundaries {
 		plans = append(plans, b.plan)
 	}
-	res, err := tree.BuildWith(plans, tree.Options{RoleAliases: opts.RoleAliases})
+	res, err := tree.BuildWith(plans, tree.Options{RoleAliases: opts.RoleAliases, Issuers: opts.Issuers})
 	if err != nil {
 		return fmt.Errorf("view: %w", err)
 	}

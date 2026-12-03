@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-02 (#127). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-03 (#147). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,24 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-03 — #102, #147 — `feature/147_node_jobs_ci_runner`
+
+**In flight:** nothing unpushed once #148 is ready. Next: #149 (`treereport`, P1 task 6), plan in the issue, awaiting approval.
+
+**Measured, not assumed:**
+- **Container credentials cannot be conditional.** An empty `credentials.username` is an invalid template that fails the job before its `if:` or any step. An expression that yields `null` is refused the same way. Fork PRs and Dependabot PRs get no Actions secrets, so a credentialed container job cannot start for them.
+- **Docker Hub's anonymous limit for a hosted runner** is `ratelimit-limit: 100;w=3600`, keyed to the runner's own IP. Each job pulls once.
+- **Dependabot runs read Dependabot secrets only.** The org Dependabot pair (`DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, read-only) went in on 2026-12-03. Its repository access must include this repository by name: an org secret limited to private repositories skips this one, which is public.
+
+**Alternatives rejected:**
+- Conditional credentials in the Node jobs. Refused by GitHub (above). The Node jobs pull anonymously; the two Sonar jobs keep credentials, because they need secrets anyway.
+- Running `secret-scan.yml` from the image's TruffleHog. container-build-sign and sparc-validate run the pinned action, and this repository's copy exists to match them.
+- Reverting #145's `download-artifact` bump in the two ported files. Owner: leave it, upstream is catching up.
+
+**Upstream checks (2026-12-03):** container-build-sign#380 (Go in ci-runner) is open, so the Go jobs stay on `setup-go`. #378's canonical Sonar emit and sync tool do not exist, but nothing in the adoption depends on them.
 
 ---
 

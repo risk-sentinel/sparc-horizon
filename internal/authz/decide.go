@@ -16,6 +16,9 @@ import (
 // A node that does not exist and a node the caller holds nothing on return the
 // SAME value through the SAME path. Nothing above this can tell them apart,
 // because there is nothing here that knows the difference.
+//
+// NIST: AC-3 — access is decided against the node the request names, and an
+// unauthorized node is refused exactly as an absent one is.
 func (a *Authorizer) Visible(party, nodeID string) bool {
 	if _, ok := a.byID[nodeID]; !ok {
 		return false
@@ -29,6 +32,10 @@ func (a *Authorizer) Visible(party, nodeID string) bool {
 //
 // Walking up rather than expanding down is what keeps a party bound at an
 // organization able to see a boundary whose document never mentions it.
+//
+// NIST: AC-6 — a binding grants its node and what lies beneath it, never a
+// node above it: the walk starts at the named node and goes toward the root,
+// so a system owner's binding cannot reach the organization over its boundary.
 func (a *Authorizer) holdsAtOrAbove(party, nodeID string) bool {
 	for id := nodeID; id != ""; id = a.parent[id] {
 		for _, bound := range a.binds[party] {

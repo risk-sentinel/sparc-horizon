@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-03 (#149). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-03 (#153). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,24 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-03 — #153 — `feature/153_authz_nist_claims`
+
+**In flight:** nothing unpushed once the PR is open. Owner: review and merge.
+
+**First live pull that returned documents (#16's last open P1 run).** The token's account now holds a role on one boundary. `sparcpull` brought down 1 SSP and 1 SAR; SPARC lists no AP or POA&M for it. `treereport` exits 1 with three counted problems, all in the exported content rather than in Horizon:
+- The SSP has neither `security-sensitivity-level` nor `security-impact-level`, though its title says Moderate. Horizon weights it as low.
+- The SAR's `import-ap` is `"#"`, a placeholder, so it is placed under the only SSP by fallback.
+- **The SSP's `responsible-parties` is empty.** It defines the three contract roles and binds no one, so the live tree has no bindings and every caller sees nothing. `treereport` says nothing, because nothing failed to join. Whether an empty `responsible-parties` is a finding is the same owner question as `unknown-role` (#149 entry). Raising the first two with SPARC is the owner's call.
+
+**Upstream blocker, checked 2026-12-03:** `secret-scan-hdf-emit` has failed on main since #145 moved `dev-sec-ops-baseline`'s `secret-scan-hdf.yml` to v0.11.0. Its `scan_receipt.py` writes HDF v2 and `sparc-auditor:v1.4.0`'s `hdf label set` refuses v2. The same job fails on main in `container-build-sign`, `sparc-validate` and `dev-sec-ops-baseline` itself. No open issue upstream; filing one is with the owner. The secret-scan gate is unaffected.
+
+**Alternatives rejected:**
+- Claiming AC-3 and AC-6 as implemented. The caller is a party UUID the mock's persona switch hands in; with no authenticated subject, `partial` is the honest status.
+- Claiming AC-2, IA-2 and IA-8 in the same change. All three wait on the OIDC subject mapping (`docs/10-risks-decisions.md`).
+- Re-serialising the component definition with `jq`. The file mixes `\u2014` escapes and raw characters, so a round trip rewrites unrelated lines; it was edited as text.
 
 ---
 

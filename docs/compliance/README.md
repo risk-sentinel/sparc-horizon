@@ -199,7 +199,9 @@ curl -sL -o /tmp/oscal_component_schema.json \
 # draft-07, and ajv-formats must be loaded explicitly: without -c the schema
 # itself is rejected for an "unknown format uri-reference" before it reads a
 # single document, which looks like a schema error rather than a missing plugin.
-npx ajv-cli@5 validate --spec=draft7 -c ajv-formats \
+# Both packages go to npx: `npx ajv-cli@5 … -c ajv-formats` alone fails with
+# "Cannot find module 'ajv-formats'" (#153).
+npx -p ajv-cli@5 -p ajv-formats@3 ajv validate --spec=draft7 -c ajv-formats \
   -s /tmp/oscal_component_schema.json \
   -d 'docs/compliance/oscal/cdefs/*.json'
 ```

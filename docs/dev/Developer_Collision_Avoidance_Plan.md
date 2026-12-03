@@ -174,7 +174,7 @@ something nobody chose.
 | `govulncheck` | `tools/go.mod` / `tools/go.sum` (Dependabot `/tools`), shared with `actionlint` | `govulncheck.yml` asserts the scanner reports the locked version |
 | Trivy | `TRIVY_VERSION` in `sca-scan.yml` and `build-sign-publish.yml` | Bump both together |
 | Base images | The `NODE_IMAGE`, `GO_IMAGE` and `UBI_BUILDER` digests, and the four package versions, in `Dockerfile` | `container.yml` builds the image on every PR |
-| Node | `web/.node-version`, matching `NODE_IMAGE`'s Node in `Dockerfile` | Both `setup-node` steps read `.node-version`; bump it with the image digest |
+| Node | `web/.node-version`, matching `NODE_IMAGE`'s Node in `Dockerfile` | `container.yml`'s `setup-node` reads `.node-version`. `web.yml` and the npm jobs in `contracts.yml` run in `sparc-ci-runner` and fail when its Node differs from `.node-version` (#147), so a Node bump moves three pins together: `.node-version`, `NODE_IMAGE`'s digest and the ci-runner digest |
 | npm packages | `web/package.json` (exact) and `web/package-lock.json` | `web.yml` refuses a range or a runtime dependency; `npm audit --include=dev` gates at CRITICAL |
 
 **`shellcheck` carries a digest as well as a version**, because it is the only

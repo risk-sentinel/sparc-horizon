@@ -21,8 +21,30 @@ jobs:
   openapi:
     name: OpenAPI lint
     runs-on: ubuntu-latest
+    # Node and npm come from the org's CI image, pinned by digest (#147):
+    # sparc-ci-runner v0.11.1, Node 24.22.3, the Node web/.node-version pins. The
+    # first step asserts they still agree. It runs as uid 1001, the hosted
+    # runner's uid, so the workspace is writable without options.
+    #
+    # Credentials are passed only when the secrets exist. A fork PR gets no
+    # secrets, and an empty username is an invalid template that fails the job
+    # before it starts; without them the public image is pulled anonymously.
+    container:
+      image: risksentinel/sparc-ci-runner@sha256:309eea4b00b2f2127b33fde3ba70baf7a861819a58a788e31882af2b0462e29b  # v0.11.1
+      credentials: ${{ secrets.DOCKERHUB_TOKEN && fromJSON(format('{{"username":{0},"password":{1}}}', toJSON(secrets.DOCKERHUB_USERNAME), toJSON(secrets.DOCKERHUB_TOKEN))) || null }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: The image's Node is the pinned Node
+        run: |
+          set -euo pipefail
+          want="v$(cat web/.node-version)"
+          have="$(node --version)"
+          echo "node ${have} (web/.node-version pins ${want})"
+          if [ "${have}" != "${want}" ]; then
+            echo "::error::The CI image runs Node ${have}, but web/.node-version pins ${want}. Bump the image digest or the pin so they agree."
+            exit 1
+          fi
 
       - name: Install the spec tools (pinned, no lifecycle scripts)
         run: |
@@ -59,8 +81,23 @@ jobs:
   namespace-schema:
     name: Namespace schema
     runs-on: ubuntu-latest
+    # Node from sparc-ci-runner by digest; see the openapi job (#147).
+    container:
+      image: risksentinel/sparc-ci-runner@sha256:309eea4b00b2f2127b33fde3ba70baf7a861819a58a788e31882af2b0462e29b  # v0.11.1
+      credentials: ${{ secrets.DOCKERHUB_TOKEN && fromJSON(format('{{"username":{0},"password":{1}}}', toJSON(secrets.DOCKERHUB_USERNAME), toJSON(secrets.DOCKERHUB_TOKEN))) || null }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: The image's Node is the pinned Node
+        run: |
+          set -euo pipefail
+          want="v$(cat web/.node-version)"
+          have="$(node --version)"
+          echo "node ${have} (web/.node-version pins ${want})"
+          if [ "${have}" != "${want}" ]; then
+            echo "::error::The CI image runs Node ${have}, but web/.node-version pins ${want}. Bump the image digest or the pin so they agree."
+            exit 1
+          fi
 
       - name: Install ajv (pinned, no lifecycle scripts)
         run: |
@@ -137,8 +174,23 @@ jobs:
   fixture-props:
     name: Fixture namespace props
     runs-on: ubuntu-latest
+    # Node from sparc-ci-runner by digest; see the openapi job (#147).
+    container:
+      image: risksentinel/sparc-ci-runner@sha256:309eea4b00b2f2127b33fde3ba70baf7a861819a58a788e31882af2b0462e29b  # v0.11.1
+      credentials: ${{ secrets.DOCKERHUB_TOKEN && fromJSON(format('{{"username":{0},"password":{1}}}', toJSON(secrets.DOCKERHUB_USERNAME), toJSON(secrets.DOCKERHUB_TOKEN))) || null }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: The image's Node is the pinned Node
+        run: |
+          set -euo pipefail
+          want="v$(cat web/.node-version)"
+          have="$(node --version)"
+          echo "node ${have} (web/.node-version pins ${want})"
+          if [ "${have}" != "${want}" ]; then
+            echo "::error::The CI image runs Node ${have}, but web/.node-version pins ${want}. Bump the image digest or the pin so they agree."
+            exit 1
+          fi
 
       - name: Validate every SPARC-namespace prop in the fixtures
         run: |

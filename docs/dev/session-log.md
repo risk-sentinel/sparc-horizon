@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-03 (#153). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-03 (#155). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,24 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-03 — #155 — `feature/155_grant_changes`
+
+**In flight:** nothing unpushed once the PR is open. Owner: review and merge. #156 (OIDC subjects through `external-ids`) is next, on its own branch.
+
+**Owner decisions, 2026-12-03:** P1's two ingestion items stay on P1. The OIDC subject mapping is option (a), `party.external-ids`. SPARC is putting sparc#1422 (`external-ids`) and sparc#1423 (signed exports) in its next release, expected 2026-12-03 or 2026-12-04. Re-pull when it ships: the grant detector should then show the roster's grants as added (sparc#1421 permitting), and #156 can be checked against live `external-ids`.
+
+**Found by building it:**
+- **Re-pointing a bound party is a grant change too.** Under option (a), a party's `external-ids` decide who holds its grants, so a changed subject on a bound party re-grants the role without `responsible-parties` moving. Out of scope here; #156 extends the detector.
+- **The live SSP transfers on every pull** ("1 transferred", never 304) while the mappings answer 304. Not investigated; worth a look after SPARC's next release before calling it a SPARC defect.
+
+**Alternatives rejected:**
+- Keying grants by the SSP document's uuid. It changes per revision, so every revision would read as all removed and all added. The file name (the SPARC slug) is used; a slug change reads as one SSP removed and another added, which over-reports rather than hides.
+- A grant log written into the pulled folder. The folder is `sparcpull`'s and pruned by prefix; the lines go to stderr with the run, and the ledger (P2) is their durable home.
+- Writing an unreadable export anyway and reporting afterwards. The old copy is kept instead, so the comparison can still be made once someone looks.
+- Claiming AU-2/AU-3 or AC-2. A log line is not an audit record, and AC-2 waits on #156.
 
 ---
 

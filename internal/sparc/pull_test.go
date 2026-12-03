@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,6 +17,7 @@ type fakeFetcher struct {
 	docs    map[Kind][]Document
 	fail    map[string]error // key → export error
 	listErr map[Kind]error
+	bodies  map[string]string // key → export body, in place of a minimal one
 }
 
 func (f *fakeFetcher) List(_ context.Context, k Kind) ([]Document, error) {
@@ -27,11 +28,14 @@ func (f *fakeFetcher) Export(_ context.Context, d Document) (Result, error) {
 	if err := f.fail[d.Key()]; err != nil {
 		return Result{}, err
 	}
-	return Result{Body: []byte(fmt.Sprintf(`{"x":%q}`, d.Key()))}, nil
+	if b, ok := f.bodies[d.Key()]; ok {
+		return Result{Body: []byte(b)}, nil
+	}
+	return Result{Body: []byte(oscalBody(d.Kind, d.Key()))}, nil
 }
 
 func fetcherWith(keys map[Kind][]string) *fakeFetcher {
-	f := &fakeFetcher{docs: map[Kind][]Document{}, fail: map[string]error{}, listErr: map[Kind]error{}}
+	f := &fakeFetcher{docs: map[Kind][]Document{}, fail: map[string]error{}, listErr: map[Kind]error{}, bodies: map[string]string{}}
 	for k, ks := range keys {
 		for _, key := range ks {
 			f.docs[k] = append(f.docs[k], Document{Kind: k, Slug: key})
@@ -138,5 +142,169 @@ func TestAFailedRunRemovesNothingAndExitsOne(t *testing.T) {
 		if !strings.Contains(log.String(), want) {
 			t.Errorf("log lacks %q: %s", want, log.String())
 		}
+	}
+}
+
+// #155: a pull reports the grants it adds or removes, apart from the counts,
+// so a privilege change is not hidden inside "1 transferred".
+
+const grantFixture = "../../fixtures/oscal/ssp-bgm-grants.json"
+
+func grantSSP(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile(grantFixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// moveSystemOwner hands the fixture's system-owner role to another party.
+func moveSystemOwner(t *testing.T, ssp string) string {
+	t.Helper()
+	i := strings.Index(ssp, `"responsible-parties"`)
+	out := ssp[:i] + strings.Replace(ssp[i:], "ca3593e0-7813-5676-a0ee-012cc44e8fb8", "11111111-1111-5111-8111-111111111111", 1)
+	if out == ssp {
+		t.Fatal("the edit changed nothing")
+	}
+	return out
+}
+
+func pullBodies(t *testing.T, out string, bodies map[string]string) (int, string) {
+	t.Helper()
+	keys := map[Kind][]string{}
+	for k := range bodies {
+		keys[SSP] = append(keys[SSP], k)
+	}
+	f := fetcherWith(keys)
+	f.bodies = bodies
+	var log bytes.Buffer
+	code := Pull(context.Background(), f, out, &log)
+	return code, log.String()
+}
+
+func grantLines(log string) []string {
+	var out []string
+	for _, l := range strings.Split(log, "\n") {
+		if strings.HasPrefix(l, "grant ") {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+func TestAFirstPullReportsEveryGrantAsAdded(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "o")
+	code, log := pullBodies(t, out, map[string]string{"bgm": grantSSP(t)})
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, log)
+	}
+	lines := grantLines(log)
+	if len(lines) != 3 || !strings.Contains(log, "3 grant change(s)") {
+		t.Fatalf("grant lines %q\n%s", lines, log)
+	}
+	for _, l := range lines {
+		if !strings.HasPrefix(l, "grant added   ssp-bgm.json ") {
+			t.Errorf("line %q", l)
+		}
+	}
+}
+
+func TestARoleHandedToAnotherPartyIsReportedBothWays(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "o")
+	ssp := grantSSP(t)
+	pullBodies(t, out, map[string]string{"bgm": ssp})
+	code, log := pullBodies(t, out, map[string]string{"bgm": moveSystemOwner(t, ssp)})
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, log)
+	}
+	lines := grantLines(log)
+	if len(lines) != 2 {
+		t.Fatalf("grant lines %q", lines)
+	}
+	if !strings.HasPrefix(lines[0], "grant removed ssp-bgm.json system-owner ca3593e0-7813-5676-a0ee-012cc44e8fb8 \"") {
+		t.Errorf("removal %q, want the old owner, named", lines[0])
+	}
+	if lines[1] != "grant added   ssp-bgm.json system-owner 11111111-1111-5111-8111-111111111111" {
+		t.Errorf("addition %q", lines[1])
+	}
+}
+
+func TestAContentEditReportsNoGrantChange(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "o")
+	ssp := grantSSP(t)
+	pullBodies(t, out, map[string]string{"bgm": ssp})
+	edited := strings.Replace(ssp, `"title": "`, `"title": "Edited `, 1)
+	code, log := pullBodies(t, out, map[string]string{"bgm": edited})
+	if code != 0 || len(grantLines(log)) != 0 || !strings.Contains(log, "0 grant change(s)") {
+		t.Errorf("exit %d\n%s", code, log)
+	}
+}
+
+func TestAPrunedSSPReportsItsGrantsRemoved(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "o")
+	ssp := grantSSP(t)
+	pullBodies(t, out, map[string]string{"bgm": ssp, "other": oscalBody(SSP, "o")})
+	code, log := pullBodies(t, out, map[string]string{"other": oscalBody(SSP, "o")})
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, log)
+	}
+	lines := grantLines(log)
+	if len(lines) != 3 {
+		t.Fatalf("grant lines %q", lines)
+	}
+	for _, l := range lines {
+		if !strings.HasPrefix(l, "grant removed ssp-bgm.json ") {
+			t.Errorf("line %q", l)
+		}
+	}
+	if !strings.Contains(log, "removed ssp-bgm.json") {
+		t.Errorf("the file removal was not reported: %s", log)
+	}
+}
+
+// A previous copy whose grants cannot be read stops the run for that SSP and
+// keeps it: replacing it would let a grant change pass unreported.
+func TestAnUnreadablePreviousCopyIsAFailureAndIsKept(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "o")
+	pullBodies(t, out, map[string]string{"bgm": grantSSP(t)})
+	bad := []byte(`{"system-security-plan":{"metadata":{"responsible-parties":[{"party-uuids":["p"]}]}}}`)
+	if err := os.WriteFile(filepath.Join(out, "ssp-bgm.json"), bad, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, log := pullBodies(t, out, map[string]string{"bgm": grantSSP(t)})
+	if code != 1 || !strings.Contains(log, "previous copy's grants cannot be read") {
+		t.Fatalf("exit %d\n%s", code, log)
+	}
+	if got, _ := fs.ReadFile(os.DirFS(out), "ssp-bgm.json"); string(got) != string(bad) {
+		t.Error("the unreadable copy was replaced")
+	}
+}
+
+func TestAnExportWhoseGrantsCannotBeReadIsNotWritten(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "o")
+	code, log := pullBodies(t, out, map[string]string{"bgm": `{"system-security-plan":{"metadata":{"responsible-parties":[{"role-id":"system-owner","party-uuids":[""]}]}}}`})
+	if code != 1 || !strings.Contains(log, "export's grants cannot be read") {
+		t.Fatalf("exit %d\n%s", code, log)
+	}
+	if _, err := os.Stat(filepath.Join(out, "ssp-bgm.json")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the export was written: %v", err)
+	}
+}
+
+// A pruned SSP that cannot be read stops the prune, so its grants cannot
+// disappear unreported.
+func TestAnUnreadableSSPAboutToBePrunedStopsThePrune(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "o")
+	pullBodies(t, out, map[string]string{"bgm": grantSSP(t), "other": oscalBody(SSP, "o")})
+	if err := os.WriteFile(filepath.Join(out, "ssp-bgm.json"), []byte(`{`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, log := pullBodies(t, out, map[string]string{"other": oscalBody(SSP, "o")})
+	if code != 1 || !strings.Contains(log, "nothing was removed") {
+		t.Fatalf("exit %d\n%s", code, log)
+	}
+	if _, err := os.Stat(filepath.Join(out, "ssp-bgm.json")); err != nil {
+		t.Errorf("the unreadable SSP was pruned: %v", err)
 	}
 }

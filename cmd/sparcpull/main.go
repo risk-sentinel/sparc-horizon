@@ -11,6 +11,10 @@
 // unmarked folder that holds anything, and a clean run removes the documents
 // SPARC no longer lists. A run with any failure writes what succeeded, removes
 // nothing, and exits 1.
+//
+// Each SSP's role grants (responsible-parties) are compared with the copy it
+// replaces, and every grant added or removed is logged on its own line, so a
+// privilege change is never only "1 transferred" (#155, TM-1).
 package main
 
 import (

@@ -328,9 +328,10 @@ printf '%s' 'sparc_…' > ~/.config/sparc-token     # owner-only, or sparcpull r
 go run ./cmd/sparcpull -url https://sparc.example.gov -token-file ~/.config/sparc-token -out my-oscal
 ```
 
-The output has this shape; the counts are your instance's. **This section was not measured against
-a live SPARC.** #124 measured it against a TLS server that implements SPARC's API as read from
-SPARC's source (`internal/sparc/e2e_test.go`), so a difference here is worth reporting.
+The output has this shape; the counts are your instance's. #124 measured it against a TLS server
+that implements SPARC's API as read from SPARC's source (`internal/sparc/e2e_test.go`). A live
+SPARC has since returned the same shape (2026-12-03: one SSP and one SAR; its SSP binds no one yet,
+so it printed `0 grant change(s)`). A difference is worth reporting.
 
 ```text
 ssp     3 listed, 3 transferred, 0 unchanged (304)
@@ -338,6 +339,9 @@ sap     3 listed, 3 transferred, 0 unchanged (304)
 sar     3 listed, 3 transferred, 0 unchanged (304)
 poam    4 listed, 4 transferred, 0 unchanged (304)
 mapping 6 listed, 6 transferred, 0 unchanged (304)
+grant added   ssp-acme.json authorizing-official 3f6c… "Pat Example"
+grant added   ssp-acme.json system-owner 9a21… "Lee Example"
+2 grant change(s)
 ```
 
 Then serve `my-oscal` exactly as in section 7. On Linux, add `--user "$(id -u):$(id -g)"` to
@@ -356,6 +360,8 @@ What to expect:
 | The first run marks the folder (`.sparcpull`). A later run refuses a folder that holds anything without the mark | A clean run removes documents SPARC no longer lists, so it must never prune a folder you made |
 | A run with any failure writes what succeeded and removes nothing | A partial pull should not delete the last good copy |
 | Mapping collections are written as `mapping-<slug>.json`, and the mock serves the same tree and heat with or without them | SPARC's crosswalks are pulled for the KSI column axis, which does not exist yet (P2). Until it does, the mock keeps them and reads nothing from them |
+| Every role grant an SSP gains or loses is printed as its own `grant added` or `grant removed` line, then a total. The first pull into a folder reports every grant as added. A content edit prints no grant line | Roles come from `responsible-parties`, so an SSP edit can be a privilege grant (TM-1). The lines keep it from hiding inside `1 transferred` (#155). A grant change is not a failure and does not change the exit code |
+| A copy whose grants cannot be read, already in the folder or just exported, is reported and the run exits 1. The old copy is kept, and nothing is pruned | A grant that cannot be compared must not pass unreported. Remove the copy to start again |
 | The boundary node's id is SPARC's boundary uuid, not the SSP document's | SPARC exports one SSP per boundary with `node-type: system` and `parent-uuid` naming the boundary. That uuid is stable when the SSP is revised, so links and persona node ids stay put |
 
 `sparcpull` fetches; it does not ingest. It verifies no signature, so what it writes is input for

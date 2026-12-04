@@ -76,7 +76,7 @@ pipeline as a dry run, with the pinned Trivy, on both architectures.
   the full-history scan. The fixture job scans that path on its own and requires the finding.
 - **Evidence path, partly masked:** Horizon's own emits fail when their role cannot be assumed (TM-7, #18). The
   secret-scan emit runs dev-sec-ops-baseline's reusable workflow, whose credential step still carries
-  `continue-on-error`. For that path, read the `upload: … to s3://` line, not the job's colour.
+  `continue-on-error` (dev-sec-ops-baseline#102). For that path, read the `upload: … to s3://` line, not the job's colour.
 
 ### Container
 

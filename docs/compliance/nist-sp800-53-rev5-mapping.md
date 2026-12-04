@@ -86,7 +86,7 @@ Since #18's S1 close-out (2026-12-04), Horizon's own two emit paths fail when th
 cannot be assumed: `sonarqube-hdf-emit.yml` and `sca-emit-source.yml` (the latter a marked
 `PORT(sparc-horizon)` edit until container-build-sign#417 is re-ported). **The secret-scan
 emit still masks it**: it calls dev-sec-ops-baseline's reusable `secret-scan-hdf.yml`, whose
-credential step keeps the flag. For that path the log line is still the only evidence.
+credential step keeps the flag (dev-sec-ops-baseline#102). For that path the log line is still the only evidence.
 
 ---
 

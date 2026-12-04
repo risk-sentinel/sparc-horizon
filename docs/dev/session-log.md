@@ -53,7 +53,7 @@ that updates out of band goes stale unnoticed, which is the failure this file ex
 **Owner decisions, 2026-12-04:** sparc-iac#719 is worked but not closed, so TM-7 proceeds. The ported `sca-emit-source.yml` takes a `PORT(sparc-horizon)` edit, filed upstream as container-build-sign#417 (X-20). S1-3 closes on the forge's configured language list.
 
 **Found doing it:**
-- **The secret-scan emit still masks a failed emit.** dev-sec-ops-baseline's reusable `secret-scan-hdf.yml` keeps `continue-on-error` on its credential step (checked at v0.12.1, `fbf9f662`). Not filed yet; a draft is with the owner.
+- **The secret-scan emit still masks a failed emit.** dev-sec-ops-baseline's reusable `secret-scan-hdf.yml` keeps `continue-on-error` on its credential step (checked at v0.12.1, `fbf9f662`). Filed as dev-sec-ops-baseline#102 (X-21).
 - **SonarCloud had 41 open findings on `main`, all in `demo/`**, one BLOCKER and five HIGH. Owner decision: exclude `demo/**` from analysis, recorded in the audit as a suppression.
 - **Owner decision on SonarCloud dispositions:** made in the UI with a reason, never `// NOSONAR`. `issue_rules.md` said to prefer in-code suppression in general, which read as the opposite for Sonar; it now names the exception. The UI-only "Won't fix" on `go:S5332` (the AWS namespace URI) is therefore correct, and the audit is its in-repository record.
 - **`docs/dev/govulncheck-to-hdf.md` reached `main` by mistake** in #173 (staged with `git add docs/dev`). Removed here; #174 holds its content.

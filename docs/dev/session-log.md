@@ -50,11 +50,13 @@ that updates out of band goes stale unnoticed, which is the failure this file ex
 
 **Why #151 rode along:** container-build-sign#416 (merged 2026-12-04) fixed both #410 (`hdf@2` in `summary.py`) and #415 (`cp -R`), so one re-port closes #151 and drops X-19's `PORT` edit. Upstream `d0b0c3bf` moved 3 of the 8 ported files. Its other changes were already here (`download-artifact` v8.0.2 by Dependabot) or sit under existing `PORT` edits (the composite-action pins, now `@a07c7da` upstream). The other 5 files' hashes did not change.
 
+**Owner decisions, 2026-12-04 (#165):** container-build-sign manages only the shared org images; Horizon owns its publication pattern, so the CLI binaries get a Horizon workflow, not an upstream one. `build-sign-publish.yml` is Horizon's own and may differ from `sparc`'s as needed (`CLAUDE.md` called it a port; corrected here). FIPS 140-3 (`GOFIPS140`) is the direction for the image and the binaries. Horizon manages the binaries' supply-chain coverage (SBOM, SCA, the SR-4/SA-10 rows).
+
 **#158 closed without a change:** every `sparc-ci-runner` reference was already on the v0.12.0 digest (#162, #170).
 
 **Still blocked upstream (checked 2026-12-04):** #102's last item. Upstream `sca-scan.yml` at `d0b0c3bf` still installs hdf through `hdf-install` with `HDF_CLI_VERSION`, so this repository's port keeps it until container-build-sign#378 moves that job into the runner image.
 
-**Next:** #165's two owner calls (release pattern upstream or here; `GOFIPS140`), or the phase epics.
+**Next:** #165, now unblocked, or the phase epics.
 
 ---
 

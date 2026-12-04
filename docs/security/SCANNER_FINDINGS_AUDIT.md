@@ -86,6 +86,9 @@ pipeline as a dry run, with the pinned Trivy, on both architectures.
 
 ### Container
 
+- **The operator CLIs (#165)** are scanned by the same Trivy in the release's `binaries` job: `rootfs` over all ten
+  binaries, which must all be inventoried, failing on any CRITICAL or HIGH. No baseline applies to them; a finding
+  is fixed, not dispositioned, until the owner decides otherwise.
 - The gate is `go run ./cmd/baseline` (validates `container-baseline.yml`, fails on an entry past its review date,
   and writes `.trivyignore` from it) followed by Trivy and a gate step that requires a non-empty inventory.
 - Entries are never deleted: a finding that stops appearing is flipped to `remediated`, which suppresses nothing, so

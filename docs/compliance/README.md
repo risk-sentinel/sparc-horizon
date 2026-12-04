@@ -165,6 +165,7 @@ in someone's memory is not reproducible, which is the one property it is for.
 | `implemented-requirement:horizon-service:si-15` | Service component, SI-15 (#122) |
 | `implemented-requirement:horizon-service:sc-8` | Service component, SC-8: the SPARC client's transport (#124) |
 | `implemented-requirement:horizon-service:ia-5` | Service component, IA-5: the SPARC client's token (#124) |
+| `implemented-requirement:horizon-service:sc-13` | Service component, SC-13: Go's FIPS 140-3 module in the service and the CLIs (#165) |
 
 Implemented-requirement UUIDs added from #113 on use `implemented-requirement:<component key without the component: prefix>:<control-id>`. The ones that predate it carry identifiers whose keys were not recorded, and keep them: regenerating them would churn every existing identifier.
 

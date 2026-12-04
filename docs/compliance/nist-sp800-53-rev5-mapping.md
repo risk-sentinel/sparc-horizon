@@ -76,12 +76,17 @@ than by a fixture generator.
 
 ### One thing this table must keep saying out loud
 
-Every emit path in the estate carries `continue-on-error: true` on the credential step.
-A refused write therefore leaves the workflow **green**, and the GitHub API reports that
-step's conclusion as `success` because `continue-on-error` masks it. Evidence for any row
-above is the artifact in the bucket, or the `upload: … to s3://` line in the log — never
-the colour of the check. An estate-wide outage ran for roughly forty minutes behind green
-checks on 2026-09-19 (`sparc-iac#719`).
+Evidence for any row above is the artifact in the bucket, or the `upload: … to s3://` line in
+the log — never the colour of the check. Every emit path in the estate carried
+`continue-on-error: true` on the credential step, so a refused write left the workflow
+**green** and the GitHub API reported the step as `success`. An estate-wide outage ran for
+roughly forty minutes behind green checks on 2026-09-19 (`sparc-iac#719`).
+
+Since #18's S1 close-out (2026-12-04), Horizon's own two emit paths fail when the role
+cannot be assumed: `sonarqube-hdf-emit.yml` and `sca-emit-source.yml` (the latter a marked
+`PORT(sparc-horizon)` edit until container-build-sign#417 is re-ported). **The secret-scan
+emit still masks it**: it calls dev-sec-ops-baseline's reusable `secret-scan-hdf.yml`, whose
+credential step keeps the flag (dev-sec-ops-baseline#102). For that path the log line is still the only evidence.
 
 ---
 

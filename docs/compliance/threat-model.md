@@ -233,6 +233,10 @@ Horizon inherits that pattern in both of its emit paths.
 
 - When the estate revisits `continue-on-error` (`sparc-iac#719`), Horizon removes it here
   rather than waiting to be asked; an emit that cannot write must fail the build.
+  **Done for Horizon's own paths** on 2026-12-04 (#18): `sonarqube-hdf-emit.yml`, and
+  `sca-emit-source.yml` as a `PORT(sparc-horizon)` edit pending container-build-sign#417.
+  The secret-scan emit runs dev-sec-ops-baseline's reusable workflow, which still carries
+  the flag; that fix belongs there.
 - Until then, no gate in this repository may depend on an emit workflow going red, and
   verification means reading the `upload: … to s3://` line or the object itself.
 - Freshness of Horizon's own evidence is itself projectable: the repository is a node, and

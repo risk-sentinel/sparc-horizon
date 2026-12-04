@@ -311,19 +311,16 @@ jobs:
           path: ${{ env.HDF_FILE }}
           if-no-files-found: error
 
-      # ---- S3 emit, gated on the role being present and assumable ------------
-      # continue-on-error so an adopter with no AWS still gets a green convert +
-      # validate. The trade-off is real and is called out in the notice below: a
-      # MISNAMED role skips silently too. If you wire an emit role, check the
-      # first run actually says "Emitted to s3://".
-      #
-      # Horizon's role is wired and proven (sparc-iac#715, first verified emit
-      # 2026-09-19), so a skip notice on main is now a BUG rather than the
-      # expected state. Read the log line, not the job's colour.
+      # ---- S3 emit, gated on the role being present --------------------------
+      # With no emit role configured the step is skipped, and the notice below
+      # says so. With a role configured, a failure to assume it FAILS the job
+      # (TM-7): a stalled emit is a silent denial of evidence, so it must not
+      # pass green. The continue-on-error that used to sit here was a stopgap
+      # for the estate-wide emit outage (sparc-iac#719), since fixed. Horizon's
+      # role is wired and proven (sparc-iac#715, first verified emit 2026-09-19).
       - name: Configure AWS credentials (OIDC)
         id: aws
         if: env.HAS_EMIT_ROLE == 'true'
-        continue-on-error: true
         uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
           role-to-assume: ${{ secrets.SPARC_HORIZON_EMIT_ARN }}

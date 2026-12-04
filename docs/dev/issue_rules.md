@@ -175,7 +175,11 @@ than asserted from memory.)
   A bare `//nolint` with no rule ID and no reason is rejected in review.
 - **Platform alert dismissals are the exception** — dismiss those in the platform
   *with a reason*, because the platform records who decided and when, which an
-  ignore-file cannot. `dev-sec-ops-baseline`'s `devsecops-dismissals-accountable`
+  ignore-file cannot. **SonarCloud findings are dispositioned this way too**
+  (owner, 2026-12-04): "Won't fix" or "False positive" in the UI with a comment,
+  never `// NOSONAR`, which silences every rule on the line and records no
+  decision-maker. Each one gets a row in `docs/security/SCANNER_FINDINGS_AUDIT.md`,
+  because a dashboard click is lost if the project is re-created. `dev-sec-ops-baseline`'s `devsecops-dismissals-accountable`
   control asserts that owner and reason are present and carries the disposition
   into the HDF as Not Applicable rather than dropping the finding.
 - **CVE dispositions go in the tracked allow-list**, with `rationale`,

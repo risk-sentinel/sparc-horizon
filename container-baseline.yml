@@ -33,5 +33,7 @@
 #     remediated_date: "YYYY-MM-DD"    # remediated only
 #
 # Empty is the intended steady state. The image is four Red Hat packages and one static Go binary; Trivy and Grype
-# both reported 0 vulnerabilities on 2026-11-16 (#108).
+# both reported 0 vulnerabilities on 2026-11-16 (#108), and again on 2026-12-04 (#18: Trivy, 0 CRITICAL/HIGH over
+# 7 OS packages and 7 Go modules on redhat 10.3; Grype, 0 matches at any severity). The audit trail for this file
+# is docs/security/SCANNER_FINDINGS_AUDIT.md.
 findings: []

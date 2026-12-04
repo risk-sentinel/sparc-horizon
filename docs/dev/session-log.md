@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-04 (#172, #151). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-04 (#18). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,25 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-04 — #18 (S1 close-out) — `feature/18_s1_closeout`
+
+**In flight:** nothing unpushed once the PR is open. Owner: review and merge. **TM-7 is provable only on main**: both emits run on push, never on a pull request.
+
+**Done outside the repository, owner-approved, 2026-12-04:** the `main` ruleset gained five required checks (21 in all), and the `production` environment was **created**. It did not exist, so the first `v*` tag would have auto-created it unprotected. It now admits only `v*` tags and requires `clem-field`, with self-review allowed while there is one maintainer; turn on prevent-self-review when a second exists. sparc-iac held #856's apply until it was in place. **Not done:** a tag ruleset restricting who may create `v*` tags, offered and optional.
+
+**Owner decisions, 2026-12-04:** sparc-iac#719 is worked but not closed, so TM-7 proceeds. The ported `sca-emit-source.yml` takes a `PORT(sparc-horizon)` edit, filed upstream as container-build-sign#417 (X-20). S1-3 closes on the forge's configured language list.
+
+**Found doing it:**
+- **The secret-scan emit still masks a failed emit.** dev-sec-ops-baseline's reusable `secret-scan-hdf.yml` keeps `continue-on-error` on its credential step (checked at v0.12.1, `fbf9f662`). Filed as dev-sec-ops-baseline#102 (X-21).
+- **SonarCloud had 41 open findings on `main`, all in `demo/`**, one BLOCKER and five HIGH. Owner decision: exclude `demo/**` from analysis, recorded in the audit as a suppression.
+- **Owner decision on SonarCloud dispositions:** made in the UI with a reason, never `// NOSONAR`. `issue_rules.md` said to prefer in-code suppression in general, which read as the opposite for Sonar; it now names the exception. The UI-only "Won't fix" on `go:S5332` (the AWS namespace URI) is therefore correct, and the audit is its in-repository record.
+- **`docs/dev/govulncheck-to-hdf.md` reached `main` by mistake** in #173 (staged with `git add docs/dev`). Removed here; #174 holds its content.
+- **Four scanner classes have no planted canary:** gosec, CodeQL, container Trivy, hadolint. That is what stands between S1 and its "shown failing on a known-dirty input" exit criterion.
+
+**Next:** the canaries above, or #165.
 
 ---
 

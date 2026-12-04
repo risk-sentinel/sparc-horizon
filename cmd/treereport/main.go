@@ -29,6 +29,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/risk-sentinel/sparc-horizon/internal/tree"
+	"github.com/risk-sentinel/sparc-horizon/internal/version"
 	"github.com/risk-sentinel/sparc-horizon/internal/view"
 )
 
@@ -54,8 +55,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fl.Var(aliases, "role-alias", "map a document role-id onto a contract role, e.g. owner=system-owner (repeatable)")
 	var issuers view.Issuers
 	fl.Var(&issuers, "issuer", "a trusted OIDC issuer URL; party external-ids under it identify users, and role holders no subject identifies are reported (repeatable)")
+	showVersion := fl.Bool("version", false, "print the version, commit and FIPS 140-3 mode, then exit")
 	fl.Usage = func() {
-		_, _ = fmt.Fprintln(stderr, "usage: treereport [-json] [-role-alias doc-role=contract-role ...] [-issuer URL ...] DIR")
+		_, _ = fmt.Fprintln(stderr, "usage: treereport [-version] [-json] [-role-alias doc-role=contract-role ...] [-issuer URL ...] DIR")
 		fl.PrintDefaults()
 	}
 	if err := fl.Parse(args); err != nil {
@@ -63,6 +65,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 0
 		}
 		return 2
+	}
+	if *showVersion {
+		_, _ = fmt.Fprint(stdout, version.Read("treereport"))
+		return 0
 	}
 	if fl.NArg() != 1 {
 		fl.Usage()

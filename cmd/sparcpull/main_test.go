@@ -62,12 +62,12 @@ func TestFlagsRequireEverythingAndRefuseHTTP(t *testing.T) {
 	}
 	for name, args := range cases {
 		var log bytes.Buffer
-		if code := run(context.Background(), args, &log); code != 2 {
+		if code := run(context.Background(), args, &log, &log); code != 2 {
 			t.Errorf("%s: exit %d, want 2 (%s)", name, code, log.String())
 		}
 	}
 	var log bytes.Buffer
-	if code := run(context.Background(), []string{"-h"}, &log); code != 0 {
+	if code := run(context.Background(), []string{"-h"}, &log, &log); code != 0 {
 		t.Errorf("-h exited %d", code)
 	}
 }

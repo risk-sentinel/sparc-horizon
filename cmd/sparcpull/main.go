@@ -31,21 +31,23 @@ import (
 	"time"
 
 	"github.com/risk-sentinel/sparc-horizon/internal/sparc"
+	"github.com/risk-sentinel/sparc-horizon/internal/version"
 )
 
 type options struct {
 	url, tokenFile, out, cache string
 	timeout                    time.Duration
+	version                    bool
 }
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	code := run(ctx, os.Args[1:], os.Stderr)
+	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
 	stop()
 	os.Exit(code)
 }
 
-func run(ctx context.Context, args []string, stderr io.Writer) int {
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	opts, err := parseFlags(args, stderr)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -53,6 +55,10 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
 		}
 		_, _ = fmt.Fprintln(stderr, "sparcpull:", err)
 		return 2
+	}
+	if opts.version {
+		_, _ = fmt.Fprint(stdout, version.Read("sparcpull"))
+		return 0
 	}
 	c, err := client(opts)
 	if err != nil {
@@ -72,8 +78,12 @@ func parseFlags(args []string, stderr io.Writer) (options, error) {
 	fs.StringVar(&o.out, "out", "", "folder to write the documents into (required)")
 	fs.StringVar(&o.cache, "cache", "", "ETag cache folder (default: the user cache dir)")
 	fs.DurationVar(&o.timeout, "timeout", sparc.DefaultTimeout, "per-request timeout")
+	fs.BoolVar(&o.version, "version", false, "print the version, commit and FIPS 140-3 mode, then exit")
 	if err := fs.Parse(args); err != nil {
 		return o, err
+	}
+	if o.version {
+		return o, nil
 	}
 	switch {
 	case fs.NArg() > 0:

@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"github.com/risk-sentinel/sparc-horizon/internal/tree"
+	"github.com/risk-sentinel/sparc-horizon/internal/version"
 	"github.com/risk-sentinel/sparc-horizon/internal/view"
 )
 
@@ -86,7 +87,12 @@ func main() {
 	horizon := flag.String("horizon", "", "default horizon, YYYY-MM-DD; today when empty")
 	aliases := view.RoleAliases{}
 	flag.Var(aliases, "role-alias", "map a document role-id onto a contract role, e.g. owner=system-owner (repeatable)")
+	showVersion := flag.Bool("version", false, "print the version, commit and FIPS 140-3 mode, then exit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Print(version.Read("horizon"))
+		return
+	}
 
 	cfg := config{horizon: today(), aliases: aliases}
 	if *horizon != "" {

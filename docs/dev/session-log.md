@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-04 (#18, v0.1.1). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-04 (#18, v0.1.1 released). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,20 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-04 — #18 (v0.1.1 released, README quick start) — `feature/18_readme_quickstart`
+
+**In flight:** nothing unpushed once the PR is open. **Next: the wiki** (`wiki/` source and `publish-wiki.yml`, as `sparc` does), owner-approved; then P2 (#19).
+
+**v0.1.1 released and verified** (run 47422830375, tag on `87b1e87`), independently of CI from an empty directory with cosign v3.1.4: Docker Hub `v0.1.1`, `v0.1`, `v0` at `sha256:5bded740…`, signature and CycloneDX attestation verify (1,875 components); the workflow verified both in ECR as well (no AWS credentials here to repeat it). The release has 33 assets; `SHA256SUMS` signature OK, 20/20 checksums, 10/10 binary bundles; image and darwin/arm64 CLI report `v0.1.1`, commit `87b1e87`, `fips140 mode: enabled`. `latest` did not move. #165's done-when, S1-9, S1-10 and S1's published-image exit criterion are met (#18 updated).
+
+**Still open for the owner:** Docker Hub `latest` still points at the incomplete v0.1.0 (`sha256:8ad3df29…`), against the policy; delete it, and decide on `v0.1.0`. ECR keeps `v0.1.0` unsigned and the staging manifests until sparc-iac#893.
+
+**Owner, 2026-12-04:** container-build-sign has already landed the `/v2/auth/token` change (#420); sparc stays as it is (#1429) and is at parity. No correction posted on either: the shared Docker Hub secret is a personal token for user `risksentinel` again, which holds a Team seat in `risksentinelorg`, so both login endpoints work and nothing needs rotating. The rate-limit header check could not be run (the token is not available locally); the Team limits are inferred from the seat, not measured.
+
+**README quick start:** written after the release and run against it: `cosign verify` by tag, `docker run` + `curl` (HUD 200, `/v1/tree` 200), `verify-blob` + `shasum -c --ignore-missing`, `-version`, the `sparcpull` flags, `treereport` on `fixtures/` (exit 0).
 
 ---
 

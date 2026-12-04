@@ -33,7 +33,47 @@ mock computes every response from the OSCAL documents it is given, at the horizo
 for, and answers the write endpoints with 501; the persona header stands in for a login. Point it at
 your own SSP, assessment results and POA&M with `-dir` ([tester guide, section 7](docs/testing.md#7-bring-your-own-oscal)) and the HUD draws them, or pull them from a SPARC instance with `cmd/sparcpull` ([section 8](docs/testing.md#8-pull-from-a-sparc-instance)). **To try it, follow [the tester guide](docs/testing.md).**
 
-## Three ways to run it
+## Quick start: the published release
+
+The latest release is **[v0.1.1](https://github.com/risk-sentinel/sparc-horizon/releases/tag/v0.1.1)** (see its
+[release notes](docs/releases/v0.1.1.md)). It's a prototype: synthetic or your own OSCAL, read-only, and no login, so
+don't expose it to a network you don't control.
+
+**The container.** Verify the signature, then run it. You need [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) and Docker.
+
+```bash
+id='^https://github\.com/risk-sentinel/sparc-horizon/\.github/workflows/build-sign-publish\.yml@refs/tags/v'
+iss=https://token.actions.githubusercontent.com
+
+cosign verify --certificate-identity-regexp "$id" --certificate-oidc-issuer "$iss" risksentinel/sparc-horizon:v0.1.1
+docker run --rm -p 8080:8080 risksentinel/sparc-horizon:v0.1.1
+# HUD at http://localhost:8080/, API at /v1/, demos at /demo/
+curl -s -H 'X-Horizon-Persona: so-ods-portal' http://localhost:8080/v1/tree
+```
+
+Add `-v "$PWD/my-oscal:/data:ro"` to serve your own OSCAL instead of the fixtures
+([tester guide, section 7](docs/testing.md#7-bring-your-own-oscal)).
+
+**The command-line tools.** `sparcpull` pulls OSCAL from a SPARC instance, and `treereport` checks a folder of it.
+Download the binary for your platform with `SHA256SUMS` and `SHA256SUMS.sigstore.json` from the
+[release](https://github.com/risk-sentinel/sparc-horizon/releases/tag/v0.1.1), then:
+
+```bash
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity-regexp "$id" --certificate-oidc-issuer "$iss" SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS          # macOS: shasum -a 256 -c --ignore-missing SHA256SUMS
+chmod +x sparcpull-linux-amd64 treereport-linux-amd64
+./sparcpull-linux-amd64 -version                  # the last line must read: fips140 mode: enabled
+
+./sparcpull-linux-amd64 -url https://sparc.example.gov -token-file ~/.config/sparc/token -out ./my-oscal
+./treereport-linux-amd64 ./my-oscal               # exit status 1 if anything did not read or join
+```
+
+On macOS, a downloaded binary is quarantined: after verifying it, `xattr -d com.apple.quarantine sparcpull-darwin-arm64`.
+Windows, and the full procedure, are in [docs/08-build-deploy.md](docs/08-build-deploy.md#release); pulling from SPARC
+is [tester guide section 8](docs/testing.md#8-pull-from-a-sparc-instance).
+
+## Three ways to run it from source
 
 **1. The demos alone.** Static HTML with synthetic data; nothing to build or install.
 

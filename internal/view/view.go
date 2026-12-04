@@ -1,8 +1,6 @@
 package view
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"strings"
 	"time"
@@ -65,7 +63,90 @@ func New(set *Set, opts Options) (*View, error) {
 			v.docBound[hrefOf(d)] = b
 		}
 	}
+	v.resolveProviders()
 	return v, nil
+}
+
+// providedControl is one `export.provided` statement: which boundary
+// provides it, for which control, on which of its components.
+type providedControl struct {
+	b         *boundary
+	control   string // normal form
+	component string
+}
+
+// resolveProviders joins every inherited control to the provider's
+// assessments of what it provides: the leveraging SSP's `inherited.
+// provided-uuid` to the provider SSP's `export.provided.uuid`, then the
+// provider's findings on that control and component. It runs once every
+// boundary is assessed, because the provider may come later in the set.
+//
+// An inheritance that does not resolve is reported, never dropped: the
+// control is then judged on its own evidence, and the report says so.
+func (v *View) resolveProviders() {
+	provided := v.providedIndex()
+	for _, b := range v.links.boundaries {
+		as := v.assessed[b.id()]
+		for i := range as {
+			for _, id := range as[i].provided {
+				as[i].providers = append(as[i].providers, v.resolveProvided(b, &as[i], id, provided)...)
+			}
+		}
+	}
+}
+
+// providedIndex keys every `export.provided` statement in the set by uuid.
+func (v *View) providedIndex() map[string]providedControl {
+	provided := map[string]providedControl{}
+	for _, b := range v.links.boundaries {
+		for _, ir := range b.plan.ControlImplementation.ImplementedRequirements {
+			for _, bc := range deref(ir.ByComponents) {
+				if bc.Export == nil {
+					continue
+				}
+				for _, pr := range deref(bc.Export.Provided) {
+					provided[pr.UUID] = providedControl{b: b, control: normal(ir.ControlId), component: bc.ComponentUuid}
+				}
+			}
+		}
+	}
+	return provided
+}
+
+// resolveProvided is the provider assessments one provided uuid resolves to,
+// reporting the uuid when it resolves to none.
+func (v *View) resolveProvided(b *boundary, a *assessment, id string, provided map[string]providedControl) []*assessment {
+	pc, ok := provided[id]
+	if !ok {
+		v.set.note(StageAssess, b.ssp.Path, "%s inherits provided statement %s, which no SSP in the set exports; judged on its own evidence", a.controlID, id)
+		return nil
+	}
+	found := v.providerAssessments(pc)
+	if len(found) == 0 {
+		v.set.note(StageAssess, b.ssp.Path, "%s inherits from %s, which has no assessment of %s; judged on its own evidence", a.controlID, pc.b.name, pc.control)
+	}
+	return found
+}
+
+// providerAssessments are the provider's assessments of a provided control:
+// on its providing component when the provider assessed that one, otherwise
+// every assessment of the control.
+func (v *View) providerAssessments(pc providedControl) []*assessment {
+	var onComponent, all []*assessment
+	as := v.assessed[pc.b.id()]
+	for i := range as {
+		if normal(as[i].controlID) != pc.control {
+			continue
+		}
+		all = append(all, &as[i])
+		if as[i].component == pc.component {
+			onComponent = append(onComponent, &as[i])
+		}
+	}
+	if len(onComponent) > 0 {
+		return onComponent
+	}
+	return all
 }
 
 // buildTree builds the tree and authorizer from the SSPs, reporting what did
@@ -250,8 +331,7 @@ func (v *View) Export(party, ref string) (Export, bool) {
 	}
 	out := Export{Boundary: b.slug, Documents: []ExportDocument{}}
 	for _, d := range v.exportDocs(b) {
-		sum := sha256.Sum256(d.Bytes)
-		out.Documents = append(out.Documents, ExportDocument{Model: d.Model, Href: hrefOf(d), SHA256: hex.EncodeToString(sum[:])})
+		out.Documents = append(out.Documents, ExportDocument{Model: d.Model, Href: hrefOf(d), SHA256: d.SHA256()})
 	}
 	return out, true
 }

@@ -10,7 +10,8 @@
 //
 // # What belongs here, and what does not
 //
-// In scope: StateAt, Roll, and the cell-state thresholds.
+// In scope: StateAt, Roll, the cell-state thresholds, which risk statuses
+// still count (RiskStillOpen), and the evidence a cell is attributed to.
 //
 // P2's, and deliberately absent: the append-only ledger, materialisation per
 // node and horizon bucket, invalidation along a node's ancestry, next-best-
@@ -61,6 +62,39 @@ func StateAt(c Control, t time.Time) State {
 		(c.MilestoneOpen && c.Milestone != nil && !c.Milestone.After(t))
 
 	return State{Down: down, Blocks: down && c.BlocksATO, Inherited: c.Inherited}
+}
+
+// RiskStillOpen reports whether an OSCAL risk with this status can still block
+// an authorization or hold a POA&M milestone open.
+//
+// Only two statuses end a risk: `closed` (remediated) and
+// `deviation-approved` (the authorizing official accepted it). Every other
+// status OSCAL defines — `open`, `investigating`, `remediating`,
+// `deviation-requested` — leaves it open, and so does a status OSCAL does not
+// define or an empty one. An unreadable status must fail towards showing the
+// risk, never towards hiding it.
+func RiskStillOpen(status string) bool {
+	switch status {
+	case "closed", "deviation-approved":
+		return false
+	}
+	return true
+}
+
+// Evidence is one object a cell's state was computed from: an observation,
+// or a POA&M item, in the document that carries it. TM-3 requires every cell
+// to name these, so an answer is attributable as well as reproducible. The
+// digest is over the document's bytes as received, never a re-serialisation
+// (TM-9).
+type Evidence struct {
+	// Document is the hex SHA-256 of the carrying document's bytes.
+	Document string `json:"document"`
+	// Path is where the document was read from, for a person to open.
+	Path string `json:"path"`
+	// Kind is "observation" or "poam-item".
+	Kind string `json:"kind"`
+	// UUID is the object's own uuid in that document.
+	UUID string `json:"uuid"`
 }
 
 // Agg is a weighted tally of child states, which is what a cell renders.

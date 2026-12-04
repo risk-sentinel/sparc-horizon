@@ -116,7 +116,7 @@ curl -s -w ' %{http_code}\n' -H "$SO"  $B/v1/nodes/00000000-0000-5000-8000-00000
 Follow one problem down, as the Public Portal's system owner.
 
 **Heat.** Rows are the Portal's systems and columns are 800-53 families. Families with nothing
-wrong collapse, so only SI is drawn:
+wrong collapse, so only IA and SI are drawn:
 
 ```bash
 curl -s -H "$SO" $B/v1/nodes/$PORTAL/heat \
@@ -124,10 +124,17 @@ curl -s -H "$SO" $B/v1/nodes/$PORTAL/heat \
 ```
 
 ```text
-{"columns":["SI"],"collapsed":["AC","AU","CP","IA","SC"],"rows":[{"name":"Portal Web Tier","cells":[]},{"name":"Portal API","cells":[{"col":"SI","state":"degraded"}]},{"name":"Portal Edge Cache","cells":[{"col":"SI","state":"nominal"}]}]}
+{"columns":["IA","SI"],"collapsed":["AC","AU","CP","SC"],"rows":[{"name":"Portal Web Tier","cells":[{"col":"IA","state":"nominal"}]},{"name":"Portal API","cells":[{"col":"IA","state":"degraded"},{"col":"SI","state":"degraded"}]},{"name":"Portal Edge Cache","cells":[{"col":"SI","state":"nominal"}]}]}
 ```
 
 A row with no cell in a column has nothing assessed in that family. That is a gap, not a pass.
+
+IA is drawn because of what the Portal inherits, not because of its own evidence. The Portal
+implements ia-5 partly through Identity Services (an `inherited` statement, with the Portal's own
+half `satisfied`), and Identity Services' ia-5 finding is not satisfied. An inherited control is
+only as current as its provider's, so `curl -s -H "$SO" "$B/v1/nodes/$PORTAL/cell?col=IA" | jq -r
+'.controls[].reason'` prints *"Inherited, and the provider's ia-5 is down at the 2026-10-15
+horizon."* The reason does not name the provider: it may be a boundary the caller cannot see.
 
 **Cell.** What is down in SI, and why:
 

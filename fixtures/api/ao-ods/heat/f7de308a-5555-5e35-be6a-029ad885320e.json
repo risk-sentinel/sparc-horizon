@@ -3,25 +3,40 @@
   "horizon": "2026-10-15",
   "axis": "800-53",
   "columns": [
+    "IA",
     "SI"
   ],
   "collapsed": [
     "AC",
     "AU",
     "CP",
-    "IA",
     "SC"
   ],
   "rows": [
     {
       "id": "78d2ee1e-5677-502e-910d-aad763832309",
       "name": "Portal Web Tier",
-      "cells": []
+      "cells": [
+        {
+          "col": "IA",
+          "state": "nominal",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": true
+        }
+      ]
     },
     {
       "id": "e0c4e151-6e8c-5bcf-8be5-eb674b498b2e",
       "name": "Portal API",
       "cells": [
+        {
+          "col": "IA",
+          "state": "degraded",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": true
+        },
         {
           "col": "SI",
           "state": "degraded",

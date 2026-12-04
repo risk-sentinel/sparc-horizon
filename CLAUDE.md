@@ -72,7 +72,7 @@ platform specifics live in the deployment (`sparc-iac` for AWS), never in the co
 or the image, and a change that would tie Horizon to one platform (a cloud SDK in
 the service, a provider-specific secret or storage API) is flagged when proposed.
 
-**That pipeline runs here as a ported copy, not as a call.** This repository is
+**The shared scanning workflows run here as a ported copy, not as a call.** This repository is
 public (2026-09-28) and `container-build-sign` is internal, and a public repository
 cannot call an internal one's reusable workflows. So `sbom-source.yml`,
 `sca-scan.yml`, `sca-emit-source.yml` and their composite actions are copied into

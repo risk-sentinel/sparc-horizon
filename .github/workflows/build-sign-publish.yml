@@ -145,6 +145,30 @@ jobs:
       # release that dies at the push has burned nothing, but it has wasted the
       # build and the reviewer's time; one that dies after a partial push would
       # leave a half-published tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A release ships with written notes: what changed, what an operator must
+      # know, what is known not to work. Checked here, before anything is built,
+      # so a missing file cannot stop a release after it has published. The
+      # release job puts the file at the top of the release body.
+      - name: Release notes exist
+        env:
+          V: ${{ steps.meta.outputs.version }}
+          DRY: ${{ steps.meta.outputs.dry_run }}
+        run: |
+          set -euo pipefail
+          f="docs/releases/${V}.md"
+          if [ -s "${f}" ] && grep -q '^## ' "${f}"; then
+            echo "PASS — ${f} ($(wc -l < "${f}") lines)."
+          elif [ "${DRY}" = "true" ]; then
+            echo "::notice::No ${f}; a dry run does not need one, a real release does."
+          else
+            echo "::error::${f} is missing or has no '## ' section. Write the release notes before tagging."
+            exit 1
+          fi
+
       - name: Preflight (real releases only)
         if: steps.meta.outputs.dry_run != 'true'
         env:
@@ -172,14 +196,19 @@ jobs:
             fi
           done
           [ "${fail}" -eq 0 ] || exit 1
-          jwt=$(curl -sS -X POST https://hub.docker.com/v2/users/login -H "Content-Type: application/json" \
-            -d "{\"username\":\"${DOCKERHUB_USERNAME}\",\"password\":\"${DOCKERHUB_TOKEN}\"}" \
-            | jq -r '.token // empty')
-          if [ -z "${jwt}" ]; then
-            echo "::error::Docker Hub login failed, so the push would fail."
+          # /v2/auth/token, not the legacy /v2/users/login: the legacy endpoint
+          # takes only a user's password or personal access token, and refused
+          # the organization access token the estate moved to on 2026-12-04, which
+          # stopped v0.1.0's first run here. This one takes both. The body is built
+          # by jq so a token's characters cannot break the JSON.
+          body=$(jq -n --arg i "${DOCKERHUB_USERNAME}" --arg s "${DOCKERHUB_TOKEN}" '{identifier: $i, secret: $s}')
+          hub_token=$(curl -sS --proto '=https' -X POST https://hub.docker.com/v2/auth/token \
+            -H "Content-Type: application/json" -d "${body}" | jq -r '.access_token // empty')
+          if [ -z "${hub_token}" ]; then
+            echo "::error::Docker Hub login failed, so the push would fail. For an organization access token, DOCKERHUB_USERNAME must be the organization name."
             exit 1
           fi
-          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: JWT ${jwt}" \
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer ${hub_token}" \
             "https://hub.docker.com/v2/namespaces/${DOCKERHUB_IMAGE%%/*}/repositories/${DOCKERHUB_IMAGE#*/}/")
           if [ "${code}" != "200" ]; then
             echo "::error::Docker Hub repository ${DOCKERHUB_IMAGE} answered HTTP ${code}. Create it before releasing."
@@ -696,10 +725,13 @@ jobs:
         run: |
           set -uo pipefail
           stage="stage-${GITHUB_RUN_ID}"
-          jwt=$(curl -sS -X POST https://hub.docker.com/v2/users/login -H "Content-Type: application/json" \
-            -d "{\"username\":\"${DOCKERHUB_USERNAME}\",\"password\":\"${DOCKERHUB_TOKEN}\"}" | jq -r '.token // empty')
+          # Same login as the preflight: /v2/auth/token, which takes organization
+          # access tokens. The token needs delete scope on the repository.
+          body=$(jq -n --arg i "${DOCKERHUB_USERNAME}" --arg s "${DOCKERHUB_TOKEN}" '{identifier: $i, secret: $s}')
+          hub_token=$(curl -sS --proto '=https' -X POST https://hub.docker.com/v2/auth/token \
+            -H "Content-Type: application/json" -d "${body}" | jq -r '.access_token // empty')
           for slug in linux-amd64 linux-arm64; do
-            code=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: JWT ${jwt}" \
+            code=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: Bearer ${hub_token}" \
               "https://hub.docker.com/v2/repositories/${DOCKERHUB_IMAGE}/tags/${stage}-${slug}/")
             echo "docker hub ${stage}-${slug}: HTTP ${code}"
           done
@@ -906,6 +938,8 @@ jobs:
           set -euo pipefail
           id='^https://github\.com/risk-sentinel/sparc-horizon/\.github/workflows/build-sign-publish\.yml@refs/tags/v'
           {
+            cat "repo/docs/releases/${V}.md"
+            echo
             echo "## Image"
             echo
             echo "| Registry | Reference |"

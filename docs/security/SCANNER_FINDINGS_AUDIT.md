@@ -1,6 +1,6 @@
 # Scanner Findings Audit
 
-**Last reviewed:** 2026-12-04 (first audit, S1-14 in #18; canaries for gosec, hadolint, container Trivy and CodeQL added the same day)
+**Last reviewed:** 2026-12-04, **release review for v0.1.0** on `main` at `37e90fa` (first audit earlier the same day, S1-14 in #18; canaries for gosec, hadolint, container Trivy and CodeQL added in #176; FIPS 140-3 and the signed CLIs in #165)
 **Cadence:** every release PR, and any PR that adds a suppression. See [Re-evaluation cadence](#re-evaluation-cadence).
 
 This is the one place that answers two questions for an assessor or a pen tester:
@@ -16,7 +16,7 @@ the result; it does not lower the bar.
 
 ## Summary
 
-Measured on `main` at `cfe9c68`, 2026-12-04.
+Measured on `main` at `37e90fa`, 2026-12-04, for the v0.1.0 release review. Unchanged from the first audit except where noted.
 
 | Class | Scanner (pinned) | Suppressions | Threshold | Proven able to fail |
 |---|---|---|---|---|
@@ -41,12 +41,24 @@ the way of the scanners they do not test. Every allow-list and baseline is empty
 
 ## Image scan, 2026-12-04
 
-The image as `docker build` makes it from `main` (`cfe9c68`), scanned locally:
+The image as `docker build` makes it from `main`, scanned locally. `37e90fa` is the release candidate for v0.1.0, the
+first build with Go's FIPS 140-3 module (#165):
 
-| Scanner | OS | OS packages | Go modules | CRITICAL | HIGH | Secrets |
-|---|---|---|---|---|---|---|
-| Trivy 0.74.0 (CI pins v0.72.0) | redhat 10.3 | 7 | 7 | 0 | 0 | 0 |
-| Grype 0.114.0 | redhat 10.3 | | | 0 | 0 | |
+| Commit | Scanner | OS | OS packages | Go modules | CRITICAL | HIGH | Secrets |
+|---|---|---|---|---|---|---|---|
+| `cfe9c68` | Trivy 0.74.0 (CI pins v0.72.0) | redhat 10.3 | 7 | 7 | 0 | 0 | 0 |
+| `cfe9c68` | Grype 0.114.0 | redhat 10.3 | | | 0 | 0 | |
+| `37e90fa` | Trivy 0.74.0 (CI pins v0.72.0) | redhat 10.3 | 7 | 7 | 0 | 0 | 0 |
+| `37e90fa` | Grype 0.114.0 | redhat 10.3 | | | 0 | 0 | |
+
+`37e90fa`'s image reports `fips140 module: v1.0.0-c2097c7c` and `fips140 mode: enabled`. The ten operator CLIs are
+scanned in the release itself (`binaries` job): #177's dry run inventoried all ten with 0 CRITICAL/HIGH.
+
+**Release review, v0.1.0:** every suppression count above was re-measured on `37e90fa` and is unchanged
+(`//nolint`, `#nosec`, `eslint-disable`, `@ts-*`, `shellcheck disable`, hadolint ignores and `NOSONAR` in code: 0).
+CodeQL and Dependabot: 0 open, 0 dismissed. SonarCloud on `main` (`37e90fa`, analysed 19:01 UTC): 0 open, 1 "Won't
+fix" (below), 0 hotspots. `container-baseline.yml` and `.security/sca-allowlist.yaml` hold no entries, so no review
+date can be stale.
 
 Grype reported no matches at any severity. `container-baseline.yml` therefore stays empty, and S1-10 closes with the
 first release, when the gate runs on the image that is published. The PR that added this document re-ran the release

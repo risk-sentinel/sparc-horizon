@@ -121,10 +121,13 @@ flowchart LR
 | promote | The verified bytes, not a rebuild, go up under transient `stage-` tags and are joined into the release tags. Docker Hub gets `vX.Y.Z`, `vX.Y`, `vX` and `latest` (see below); ECR gets `vX.Y.Z` only |
 | sign | Sigstore keyless, identity limited to this workflow at a `v*` tag; a CycloneDX SBOM is attested. Both are verified in both registries. Every CLI binary and a `SHA256SUMS` over the binaries and their SBOMs get a Sigstore bundle, each verified before the release is created |
 
-**One-time setup, before the first release:**
+**One-time setup, before the first release** (all done by 2026-12-04):
 
-- the ECR repository and the `SPARC_HORIZON_PUBLISH_ARN` role (sparc-iac#856), set as a repository secret;
-- the Docker Hub repository `risksentinel/sparc-horizon`;
+- the ECR repository `sparc-horizon` and the `SPARC_HORIZON_PUBLISH_ARN` role (sparc-iac#856, closed). The ARN is an
+  **org secret visible to this repository only**; a repository secret of the same name would shadow it. `prepare`
+  reads it outside the `production` environment, so it cannot be an environment secret;
+- the Docker Hub repository `risksentinel/sparc-horizon`, **created 2026-12-04**, public. The workflow's
+  `DOCKERHUB_IMAGE` and the literal in `sign-verify-attest`'s `HUB_REF` both name it;
 - the `production` environment, **created 2026-12-04**: deployments only from `v*` tags, one required reviewer.
   Before it existed, the first release would have created it unprotected, and the approval gate would have approved
   itself;

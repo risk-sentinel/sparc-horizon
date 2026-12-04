@@ -138,7 +138,8 @@ flowchart LR
 the baseline tool, the smoke script, or the FIPS and Trivy canary scripts) runs the whole pipeline up to the approval, and so does Actions → Build,
 Sign & Publish → Run workflow. A dry run stops after the two verify jobs and the two CLI jobs: it needs no credentials and no approval.
 
-**Release notes first.** Every release has `docs/releases/vX.Y.Z.md`, merged to `main` before the tag: what changed,
+**Release notes first.** Every release has `docs/releases/vX.Y.Z.md`, and a line in the wiki's
+[`wiki/Changelog.md`](../wiki/Changelog.md) linking to it, merged to `main` before the tag: what changed,
 what an operator must know, and what is known not to work, in `## ` sections. `prepare` fails a real release without
 it, before anything is built, and the release body starts with it, followed by the generated image, verification
 and CLI sections.

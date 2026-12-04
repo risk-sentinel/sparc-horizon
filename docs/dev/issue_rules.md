@@ -236,6 +236,11 @@ needs an answer that is not "a scanner was quiet that day".
    - `api/openapi.yaml` and `schemas/sparc-namespace-props.v1.schema.json` when
      the API or namespace surface changes. Namespace changes within v1 are
      **additive only**
+   - `wiki/` when a change alters what an operator or evaluator does or sees: how to
+     run, verify or configure Horizon, what it claims, or a known limitation. The
+     wiki is published from `wiki/` on merge (`publish-wiki.yml`) and summarises
+     the docs rather than copying them; a page edited in the wiki's web editor is
+     overwritten. A release adds its line to `wiki/Changelog.md`
    - `demo/` when a design doc it mirrors changes — `demo/full-plan.html`
      contains verbatim copies of both demo scripts and the prose of `docs/01`–
      `docs/10`. The demos live in `demo/` only; do not copy one into `docs/`

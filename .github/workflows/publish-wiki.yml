@@ -1,0 +1,119 @@
+name: Publish wiki
+
+# Publishes wiki/ to this repository's GitHub wiki (#18). Modelled on sparc's
+# publish-wiki.yml (sparc#1061), with its lessons:
+#
+# - wiki/ is SOURCE and the only authority. What readers see is a separate git
+#   repository (sparc-horizon.wiki.git), and a step that only exists, works and
+#   is guaranteed by nothing goes stale: sparc's wiki was once three releases
+#   behind. So this runs on every merge that touches wiki/.
+# - The sync is authoritative (rsync --delete): a page removed from wiki/ is
+#   removed from the wiki. CONSEQUENCE, stated because it is outward-facing: a
+#   page edited directly in the GitHub wiki web UI is OVERWRITTEN by the next
+#   publish. Edit wiki/ instead.
+# - The credential is the built-in GITHUB_TOKEN with `contents: write`. The
+#   wiki is repository content, so that permission covers it; a GitHub App has
+#   no wiki permission to grant, and a long-lived PAT in a public repository is
+#   worse. Nothing to provision or rotate, and the token dies with the job.
+# - The push is checked against the REMOTE, not trusted from its exit code.
+#
+# The wiki must exist before the first run: GitHub creates sparc-horizon.wiki.git
+# only when its first page is saved in the web UI. That page is replaced by the
+# first sync.
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'wiki/**'
+  # Manual re-sync: the first run after this lands, and recovery from a wiki
+  # edited in the web UI (which this workflow overwrites, see above).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish the wiki
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Fork guard: a push on a fork runs in the fork's context and could not
+    # reach this wiki anyway; this says so rather than relying on a reader
+    # knowing it, and stops a fork spending minutes on it.
+    if: github.repository == 'risk-sentinel/sparc-horizon'
+    permissions:
+      contents: write   # the only permission this needs: it is what pushes to the wiki
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            wiki
+          sparse-checkout-cone-mode: false
+          path: source
+          persist-credentials: false
+
+      # The wiki is a sibling repository whose default branch is `master`.
+      # persist-credentials (the default here) leaves the GITHUB_TOKEN in the
+      # remote config, which is what authorises the push below.
+      - name: Checkout the published wiki
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository }}.wiki
+          path: published
+
+      - name: Sync source over the published wiki
+        id: sync
+        run: |
+          set -euo pipefail
+          rsync -a --delete --exclude '.git/' source/wiki/ published/
+          cd published
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "The wiki already matches wiki/; nothing to publish."
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          # Show what is about to change, DELETIONS INCLUDED: a sync that
+          # silently removes published pages would be its own defect.
+          git add -A
+          {
+            echo "### Wiki changes"
+            echo
+            echo '```'
+            git diff --cached --name-status
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          git diff --cached --name-status
+
+      - name: Publish
+        if: steps.sync.outputs.changed == 'true'
+        working-directory: published
+        env:
+          SOURCE: ${{ github.repository }}@${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          WIKI_URL: ${{ github.server_url }}/${{ github.repository }}/wiki
+        run: |
+          set -euo pipefail
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Publish wiki from ${GITHUB_SHA:0:7}" -m "Source: ${SOURCE}" -m "Run: ${RUN_URL}"
+          git push origin HEAD:master
+          echo "Published to ${WIKI_URL}" >> "$GITHUB_STEP_SUMMARY"
+
+      # Readers having it is the point, so check the remote's head is the
+      # commit just made rather than trusting the push's exit code.
+      - name: Verify the published wiki moved
+        if: steps.sync.outputs.changed == 'true'
+        working-directory: published
+        run: |
+          set -euo pipefail
+          local_head="$(git rev-parse HEAD)"
+          git fetch -q origin master
+          remote_head="$(git rev-parse origin/master)"
+          if [ "${local_head}" != "${remote_head}" ]; then
+            echo "::error::The wiki's head is ${remote_head}, expected ${local_head}: the push reported success but readers do not have it."
+            exit 1
+          fi
+          echo "PASS — the published wiki's head is ${remote_head}."

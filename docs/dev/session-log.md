@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-04 (#18, v0.1.1 released). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-04 (#18, wiki). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,20 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-04 — #18 (wiki) — `feature/18_wiki`
+
+**In flight:** nothing unpushed once the PR is open. **Before the merge, owner: create the wiki's first page** (Wiki → Create the first page → Save, any content). GitHub creates `sparc-horizon.wiki.git` only then (checked: `Repository not found`), and `publish-wiki.yml` checks it out. The first sync replaces that page. Then P2 (#19).
+
+**Owner decisions, 2026-12-04:** the wiki plan as proposed (eight pages, sparc's publish workflow). The Docker Hub overview is set by hand: text handed over in the PR, not kept in the repository.
+
+**Measured:** 56 links across 9 pages resolve (wiki pages and anchors, repository paths and anchors on `main`); the checker was shown failing on three planted bad links. External links return 200. Private vulnerability reporting is enabled, which the Security page names. Every command on the pages was run against v0.1.1 in #181, or is the tester guide's.
+
+**Rejected:** copying the design docs into the wiki (a fourth copy; the repository already carries three duplication axes); a link-check CI job (offered as a follow-up, not built, to keep this to the approved plan).
+
+**Mirrored, owed since #165:** `demo/full-plan.html`'s Release paragraph had not been updated for the CLIs, FIPS and release notes; one sentence added.
 
 ---
 

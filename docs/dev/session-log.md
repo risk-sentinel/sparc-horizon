@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-04 (#18, Hub auth + release notes). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-04 (#18, v0.1.1). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,23 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-04 — #18 (v0.1.1) — `feature/18_release_v0_1_1`
+
+**In flight:** nothing unpushed once the PR is open. **Then the owner tags `v0.1.1`** from the merged `main` and approves `production`. Do not re-tag `v0.1.0`: its ECR tag exists and ECR tags are immutable, so a rebuild cannot be pushed under it.
+
+**What v0.1.0 left behind (run 47409161793, four attempts):** Docker Hub `v0.1.0`, `v0.1`, `v0` and `latest` at `sha256:8ad3df29…`, signed (cosign verify passes) but with no SBOM attestation; ECR `sparc-horizon:v0.1.0`, unsigned; no GitHub release, CLI assets or `SHA256SUMS`. **Owner to decide:** delete Docker Hub `latest` (against policy) and whether to keep `v0.1.0`. v0.1.1 moves `v0.1` and `v0`.
+
+**Why it took four attempts, in order:**
+1. Docker Hub token scope: the estate's new organization access token (from `risksentinelorg`) cannot push to `risksentinel/*`, a **user** namespace; an org token reaches only its own org's namespace. Reads worked because the repository is public. Owner replaced it with a personal access token for user `risksentinel`.
+2. Secret visibility: `gh secret set --org` defaults to `--visibility private`, which drops a public repository. Re-shared with sparc-horizon.
+3. Two workflow defects Horizon had and **sparc had already fixed**: no `flavor: latest=false` (sparc#1359), so `latest` moved; and the ECR reference passed as a job output, which GitHub drops when it contains a secret, so ECR signing got `@sha256:…`. Both now as sparc does them. The release workflow was modelled on sparc's in #113 but not reconciled with it line by line, and dry runs stop before these steps.
+
+**Compared with sparc's `build-sign-publish.yml` (owner asked):** nothing else is a defect. Not adopted, by choice: sparc's VEX vulnerability attestation (sparc#917, fits #174 later) and its sparc-iac pin-bump issue (useful from S2).
+
+**Docker Hub structure, open:** a Team plan needs an organization, and an organization cannot take the namespace `risksentinel` (the user's). The user is a member of `risksentinelorg`; whether its seat gives it Team pull limits is to be measured with the rate-limit header. Anonymous pulls are 100 per hour per IP (measured), and some CI `container:` pulls of `sparc-ci-runner` are anonymous. Converting the user into an organization is the long-term option; irreversible, and container-build-sign's call as much as Horizon's.
 
 ---
 

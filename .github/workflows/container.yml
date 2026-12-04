@@ -80,6 +80,12 @@ jobs:
       - name: Smoke the image
         run: tests/container-smoke/smoke.sh "${IMAGE}"
 
+      # The running service binary must report the pinned FIPS 140-3 module
+      # with FIPS mode enabled (#165, SC-13). The release Verify jobs run the
+      # same check against the image they are about to approve.
+      - name: FIPS 140-3 mode
+        run: tests/fips/check.sh run docker run --rm "${IMAGE}"
+
       # The release gate scans with Trivy at CRITICAL,HIGH, and Horizon's image
       # has never had a finding, so a clean scan and a blind one look the same.
       # A planted image (Alpine 3.14, apk-tools 2.12.5-r1) must report

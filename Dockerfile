@@ -10,6 +10,13 @@
 #   ubi10/nodejs-24-minimal 10.3-1796104840, Node 24.22.3 (builds web/, never shipped)
 ARG NODE_IMAGE=registry.access.redhat.com/ubi10/nodejs-24-minimal@sha256:ec698afc010b394f4fd4f4dbf0ee483a2e997b50e5a8e2e5b25cf970204335cd
 ARG GO_IMAGE=golang@sha256:fe517acaa580cc7915457080f850c37e618b3c1e750f98b58fc6429b605147a1
+# Go's FIPS 140-3 module (#165). THE pin: build-sign-publish.yml's binaries job
+# reads this line rather than repeating it, so the image and the CLI binaries
+# cannot disagree. v1.0.0 is the CMVP-certified module (Go 1.27.4 resolves it to
+# v1.0.0-c2097c7c); write the version, never the `certified` alias, which moves
+# with the toolchain. FIPS mode is then on by default (fips140=on); `only` is not
+# used because UUIDv5 (RFC 9562) is defined over SHA-1.
+ARG GOFIPS140=v1.0.0
 ARG UBI_BUILDER=registry.access.redhat.com/ubi10/ubi@sha256:73ea54bfbfb586075bd3d45df6483a7f68875233c8cc7cebcf9b2bb42306c308
 
 # The HUD (#122): static files, so built once on the build platform. The lockfile
@@ -24,14 +31,20 @@ RUN npm run build
 FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS build
 ARG TARGETOS
 ARG TARGETARCH
+ARG GOFIPS140
+# Stamped into `horizon -version`. A local `docker build` reports "dev".
+ARG VERSION=dev
+ARG COMMIT=
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/ cmd/
 COPY internal/ internal/
 # Static binary: nothing to link against at runtime (CM-7, SI-7).
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -trimpath -ldflags="-s -w" -o /out/horizon ./cmd/mockserver
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOFIPS140=${GOFIPS140} \
+    go build -trimpath \
+      -ldflags="-s -w -X github.com/risk-sentinel/sparc-horizon/internal/version.Version=${VERSION} -X github.com/risk-sentinel/sparc-horizon/internal/version.Commit=${COMMIT}" \
+      -o /out/horizon ./cmd/mockserver
 # The served tree, read-only for every user whatever modes the context carries.
 COPY fixtures/ /out/srv/fixtures/
 COPY demo/ /out/srv/demo/
@@ -44,6 +57,36 @@ RUN chmod -R u=rwX,go=rX /out/srv
 # file: the ca-certificates package would pull in bash and coreutils. The content
 # sets name the repositories the packages came from (BaseOS, target arch only),
 # which is how scanners map them to Red Hat advisories.
+# ---- Operator CLIs (#165) -----------------------------------------------------
+# `docker buildx build --target cli --output type=local,dest=dist .` writes
+# sparcpull and treereport for every platform an operator might run them on,
+# built by the same pinned Go image, with the same GOFIPS140 and flags as the
+# service binary above. Never part of the image: the default target is the
+# last stage.
+FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS cli-build
+ARG GOFIPS140
+ARG VERSION=dev
+ARG COMMIT=
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd/ cmd/
+COPY internal/ internal/
+RUN set -eu; \
+    for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do \
+      os="${target%/*}"; arch="${target#*/}"; ext=""; \
+      if [ "${os}" = "windows" ]; then ext=".exe"; fi; \
+      for cmd in sparcpull treereport; do \
+        CGO_ENABLED=0 GOOS="${os}" GOARCH="${arch}" GOFIPS140="${GOFIPS140}" \
+          go build -trimpath \
+            -ldflags="-s -w -X github.com/risk-sentinel/sparc-horizon/internal/version.Version=${VERSION} -X github.com/risk-sentinel/sparc-horizon/internal/version.Commit=${COMMIT}" \
+            -o "/out/${cmd}-${os}-${arch}${ext}" "./cmd/${cmd}"; \
+      done; \
+    done
+
+FROM scratch AS cli
+COPY --from=cli-build /out/ /
+
 FROM --platform=$BUILDPLATFORM ${UBI_BUILDER} AS rootfs
 ARG TARGETARCH
 RUN case "${TARGETARCH}" in \

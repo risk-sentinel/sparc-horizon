@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-04 (#18, wiki). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-04 (#19, P2-1). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,27 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-04 — #19 (P2-1, engine inputs) — `feature/19_engine_inputs`
+
+**In flight:** nothing unpushed once the PR is open. **Next: P2-2**, the recompute audit as a required check (a CI workflow change, so plan first).
+
+**Owner decisions, 2026-12-04:** P2 is planned in six slices, posted on #19 as the plan of record. S1 (#18) is closed with follow-ups #183 and #184. Also decided: `modernc.org/sqlite`; FIPS 199 weights as configuration (3/2/1 default); `cmd/horizon` gets `serve` and `rebuild` in P2-4; the TM-4 anchor goes in the evidence bucket (sparc-iac#894).
+
+On evidence with no `expires`, the owner chose FedRAMP's published cadence for classed systems, and the organization's parameter by baseline for the rest. That is filed as sparc#1431 (the class on SSP metadata) and sparc#1432 (SPARC sets `expires`, with an `expires-basis` prop).
+
+**Re-scoped:** P2-1 as planned included the expiry derivation. It moved to its own slice, **P2-1b**, because its inputs are prop names sparc#1431 has not settled, and because it rewords TM-3, which re-issues the threat model. Building it on guessed names would mean renaming them in the v1 namespace contract, which is additive only.
+
+**Rejected:**
+- Naming the provider in an inherited control's reason. The provider may be outside the caller's tree, and the 404 rule forbids disclosing it. The leveraging SSP's leveraged authorizations already say who it is.
+- Propagating a provider's blocker into the leveraging boundary. It belongs to P6's blast radius; here it would let one boundary turn another red.
+- Serving `CellEvidence`. A provider's half needs filtering by the 404 rule first (P2-4).
+
+**Measured:** only the IA goldens changed (6 updated, 2 new cell goldens), all through Identity Services' failing ia-5. No OSCAL fixture and no chain golden changed.
+
+**Upstream, checked 2026-12-04:** sparc#1425 (signed exports, `external-ids`) is merged to sparc `main`, the 1.17.x line, but is in no release yet. Latest is v1.17.11; v2.0.0 is not `main`'s line. The live check of TM-1's signature verification waits for the next 1.17.x release.
 
 ---
 

@@ -135,7 +135,7 @@ func aggregate(as []assessment, weight float64, at time.Time) (project.Agg, Cell
 		if st.Inherited {
 			cell.Inherited = true
 		}
-		if !st.Down && a.expires != nil && a.expires.Before(soon) {
+		if !st.Down && (a.expires != nil && a.expires.Before(soon) || a.milestone != nil && a.milestone.Before(soon)) {
 			cell.Worsening = true
 		}
 	}
@@ -238,6 +238,8 @@ func sortControls(cs []Control) {
 }
 
 // reasonFor states the consequence with the item, which is the HUD's rule.
+// The cases are in the order the evidence chain reads: the finding, then the
+// evidence's expiry, then the POA&M, then what the control inherits.
 func reasonFor(a assessment, at time.Time) string {
 	switch {
 	case a.failing && a.blocksATO:
@@ -246,9 +248,16 @@ func reasonFor(a assessment, at time.Time) string {
 		return "Not satisfied at the assessment."
 	case a.expires != nil && !a.expires.After(at):
 		return fmt.Sprintf("Evidence expires %s, before the %s horizon.", a.expires.Format(DateLayout), at.Format(DateLayout))
-	default:
-		return "Down at the horizon."
+	case a.milestoneOpenBy(at):
+		return fmt.Sprintf("POA&M milestone due %s is still open at the %s horizon.", a.milestone.Format(DateLayout), at.Format(DateLayout))
 	}
+	// The provider is not named. It may be a boundary outside the caller's
+	// tree, and a reason must not disclose what a 404 would hide; the
+	// leveraging SSP's own leveraged authorizations say who it is.
+	if p := a.providerDown(at, maxInheritance); p != nil {
+		return fmt.Sprintf("Inherited, and the provider's %s is down at the %s horizon.", p.controlID, at.Format(DateLayout))
+	}
+	return "Down at the horizon."
 }
 
 // NextAction is the single focal point under a node: a blocking control
@@ -316,4 +325,56 @@ func boolInt(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// CellEvidence is what one drawn cell was computed from: every observation
+// and POA&M item behind every control in it, passing or not, and behind what
+// those controls inherit (TM-3). Sorted and without repeats, so it compares
+// as a set.
+//
+// It is not served. A provider's evidence names documents in a boundary the
+// caller may not be able to see, so exposing it through the API needs the
+// provider's half filtered by the 404 rule first (P2-4, with materialisation).
+func (v *View) CellEvidence(party, id, col string, at time.Time) ([]project.Evidence, bool) {
+	heat, ok := v.Heat(party, id, at)
+	if !ok || !contains(heat.Columns, col) {
+		return nil, false
+	}
+	_, bs, _ := v.node(party, id)
+	seen := map[project.Evidence]bool{}
+	var out []project.Evidence
+	var walk func(a *assessment, depth int)
+	walk = func(a *assessment, depth int) {
+		for _, e := range a.evidence {
+			if !seen[e] {
+				seen[e] = true
+				out = append(out, e)
+			}
+		}
+		if depth == 0 {
+			return
+		}
+		for _, p := range a.providers {
+			walk(p, depth-1)
+		}
+	}
+	for _, b := range bs {
+		as := v.assessed[b.id()]
+		for i := range as {
+			if as[i].nist && as[i].family == col {
+				walk(&as[i], maxInheritance)
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		x, y := out[i], out[j]
+		if x.Path != y.Path {
+			return x.Path < y.Path
+		}
+		if x.Kind != y.Kind {
+			return x.Kind < y.Kind
+		}
+		return x.UUID < y.UUID
+	})
+	return out, true
 }

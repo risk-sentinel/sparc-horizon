@@ -142,3 +142,16 @@ func TestFIPSWeight(t *testing.T) {
 		t.Error("an unrecognised impact level weighs nothing rather than guessing")
 	}
 }
+
+// Only closed and deviation-approved end a risk. A status OSCAL does not
+// define, or none, must fail towards showing the risk.
+func TestRiskStillOpen(t *testing.T) {
+	for status, open := range map[string]bool{
+		"open": true, "investigating": true, "remediating": true, "deviation-requested": true,
+		"deviation-approved": false, "closed": false, "": true, "Closed": true, "accepted": true,
+	} {
+		if got := RiskStillOpen(status); got != open {
+			t.Errorf("RiskStillOpen(%q) = %v, want %v", status, got, open)
+		}
+	}
+}

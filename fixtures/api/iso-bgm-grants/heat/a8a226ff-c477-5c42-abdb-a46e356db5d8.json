@@ -53,7 +53,7 @@
         },
         {
           "col": "IA",
-          "state": "nominal",
+          "state": "degraded",
           "blockers": 0,
           "worsening": false,
           "inherited": true

@@ -34,15 +34,74 @@ type assessment struct {
 	finding     string
 	risk        string
 	poamItem    string
+	// milestone is the earliest open POA&M milestone on this control: a
+	// remediation task of type `milestone`, on a risk that is still open, in
+	// a remediation not yet completed. A milestone that falls due before the
+	// horizon takes the control down whatever the assessment said.
+	milestone *time.Time
+	// provided are the `provided-uuid`s this control's inherited statements
+	// name, and providers the provider's assessments they resolve to
+	// (resolveProviders). An inherited control is only as current as what
+	// it inherits.
+	provided  []string
+	providers []*assessment
+	// evidence is what this state was computed from (TM-3).
+	evidence []project.Evidence
 }
 
+// maxInheritance bounds how many providers deep a state is followed. A
+// provider can itself inherit, so this is a chain, and a cycle in the
+// documents must not recurse for ever. Deeper than this, a control is judged
+// on its own evidence.
+const maxInheritance = 8
+
+func (a assessment) control() project.Control {
+	return project.Control{
+		Failing:       a.failing,
+		Expires:       a.expires,
+		MilestoneOpen: a.milestone != nil,
+		Milestone:     a.milestone,
+		BlocksATO:     a.blocksATO,
+		Inherited:     a.inherited,
+	}
+}
+
+// state is the control's state at a date. A control implemented through an
+// inherited statement is also down when what its provider provides is down:
+// the provider's half and this boundary's satisfied half must both be current
+// for the control to pass.
+//
+// Blocks stays this boundary's own. A provider's blocking risk blocks the
+// provider's authorization; how far it reaches into the boundaries that
+// leverage it is the blast radius (P6), not a red cell here.
 func (a assessment) state(at time.Time) project.State {
-	return project.StateAt(project.Control{
-		Failing:   a.failing,
-		Expires:   a.expires,
-		BlocksATO: a.blocksATO,
-		Inherited: a.inherited,
-	}, at)
+	return a.stateWithin(at, maxInheritance)
+}
+
+func (a assessment) stateWithin(at time.Time, depth int) project.State {
+	st := project.StateAt(a.control(), at)
+	if st.Down || depth == 0 {
+		return st
+	}
+	if a.providerDown(at, depth) != nil {
+		st.Down = true
+	}
+	return st
+}
+
+// providerDown is the first provider assessment down at the date, or nil.
+func (a assessment) providerDown(at time.Time, depth int) *assessment {
+	for _, p := range a.providers {
+		if p.stateWithin(at, depth-1).Down {
+			return p
+		}
+	}
+	return nil
+}
+
+// milestoneOpenBy reports an open milestone due by the date.
+func (a assessment) milestoneOpenBy(at time.Time) bool {
+	return a.milestone != nil && !a.milestone.After(at)
 }
 
 // objectiveSuffix strips an objective or statement id down to its control:
@@ -125,7 +184,7 @@ func (as *assessor) result(d *Document, r oscal.Result) {
 		}
 		related := as.observations(d, f, obs)
 		for _, component := range as.components(related) {
-			a := as.fromFinding(f, control, component, related, risks)
+			a := as.fromFinding(d, f, control, component, related, risks)
 			k := normal(control) + "\x00" + component
 			if prev, ok := as.byKey[k]; ok && seen[k] && prev.failing && !a.failing {
 				continue
@@ -195,7 +254,7 @@ func (as *assessor) implemented(item string) []string {
 	return out
 }
 
-func (as *assessor) fromFinding(f oscal.Finding, control, component string, related []oscal.Observation, risks map[string]oscal.Risk) assessment {
+func (as *assessor) fromFinding(d *Document, f oscal.Finding, control, component string, related []oscal.Observation, risks map[string]oscal.Risk) assessment {
 	a := assessment{
 		boundary:  as.b,
 		controlID: control,
@@ -204,6 +263,7 @@ func (as *assessor) fromFinding(f oscal.Finding, control, component string, rela
 		failing:   f.Target.Status.State == "not-satisfied",
 	}
 	for _, o := range related {
+		a.evidence = append(a.evidence, project.Evidence{Document: d.SHA256(), Path: d.Path, Kind: "observation", UUID: o.UUID})
 		if a.observation == "" {
 			a.observation = o.UUID
 		}
@@ -232,8 +292,12 @@ func (as *assessor) fromFinding(f oscal.Finding, control, component string, rela
 }
 
 // blocksATO reads SPARC's blocks-ato prop, which turns a down control into a
-// red cell rather than an amber one.
+// red cell rather than an amber one. A risk that has been closed or whose
+// deviation was approved no longer blocks, whatever the prop still says.
 func blocksATO(r oscal.Risk) bool {
+	if !project.RiskStillOpen(r.Status) {
+		return false
+	}
 	for _, p := range deref(r.Props) {
 		if p.Name == "blocks-ato" && p.Value == "true" {
 			return true
@@ -242,13 +306,62 @@ func blocksATO(r oscal.Risk) bool {
 	return false
 }
 
-// poams attaches POA&M items by the finding, risk or observation they name.
+// poams attaches POA&M items by the finding, risk or observation they name,
+// with the earliest milestone still open on the item's risks.
 func (as *assessor) poams() {
 	for _, d := range as.b.poams {
-		for _, item := range d.Doc.PlanOfActionAndMilestones.PoamItems {
-			as.attach(item.UUID, itemRefs(item))
+		p := d.Doc.PlanOfActionAndMilestones
+		risks := map[string]oscal.Risk{}
+		for _, r := range deref(p.Risks) {
+			risks[r.UUID] = r
+		}
+		for _, item := range p.PoamItems {
+			as.attach(d, item, itemRefs(item), openMilestone(item, risks))
 		}
 	}
+}
+
+// openMilestone is the earliest milestone still open across the risks a
+// POA&M item names, or nil. A milestone is open while its risk is still open
+// (project.RiskStillOpen) and its remediation is not `completed`. Its date is
+// the task's `on-date`, or the end of its `within-date-range`.
+func openMilestone(item oscal.PoamItem, risks map[string]oscal.Risk) *time.Time {
+	var earliest *time.Time
+	for _, rr := range deref(item.RelatedRisks) {
+		r, ok := risks[rr.RiskUuid]
+		if !ok || !project.RiskStillOpen(r.Status) {
+			continue
+		}
+		for _, rem := range deref(r.Remediations) {
+			if rem.Lifecycle == "completed" {
+				continue
+			}
+			for _, due := range milestoneDates(deref(rem.Tasks)) {
+				if earliest == nil || due.Before(*earliest) {
+					d := due
+					earliest = &d
+				}
+			}
+		}
+	}
+	return earliest
+}
+
+// milestoneDates are the due dates of the milestone tasks in a task tree.
+func milestoneDates(tasks []oscal.Task) []time.Time {
+	var out []time.Time
+	for _, t := range tasks {
+		if t.Type == "milestone" && t.Timing != nil {
+			switch {
+			case t.Timing.OnDate != nil:
+				out = append(out, t.Timing.OnDate.Date)
+			case t.Timing.WithinDateRange != nil:
+				out = append(out, t.Timing.WithinDateRange.End)
+			}
+		}
+		out = append(out, milestoneDates(deref(t.Tasks))...)
+	}
+	return out
 }
 
 // itemRefs is every finding, risk and observation a POA&M item names.
@@ -266,11 +379,22 @@ func itemRefs(item oscal.PoamItem) map[string]bool {
 	return refs
 }
 
-func (as *assessor) attach(item string, refs map[string]bool) {
+// attach records a POA&M item against every assessment it names. The chain
+// keeps the first item; the milestone kept is the earliest open one across
+// all of them, because any one falling due takes the control down.
+func (as *assessor) attach(d *Document, item oscal.PoamItem, refs map[string]bool, milestone *time.Time) {
 	for _, k := range as.order {
 		a := as.byKey[k]
-		if a.poamItem == "" && a.failing && (refs[a.finding] || refs[a.risk] || refs[a.observation]) {
-			a.poamItem = item
+		if !refs[a.finding] && !refs[a.risk] && !refs[a.observation] {
+			continue
+		}
+		if a.poamItem == "" && a.failing {
+			a.poamItem = item.UUID
+		}
+		a.evidence = append(a.evidence, project.Evidence{Document: d.SHA256(), Path: d.Path, Kind: "poam-item", UUID: item.UUID})
+		if milestone != nil && (a.milestone == nil || milestone.Before(*a.milestone)) {
+			m := *milestone
+			a.milestone = &m
 		}
 	}
 }
@@ -292,6 +416,7 @@ func (as *assessor) sspFacts() {
 			a.controlID = ir.ControlId
 			a.family = familyOf(ir.ControlId)
 			a.nist = true
+			a.provided = providedFor(ir, a.component)
 			for _, bc := range deref(ir.ByComponents) {
 				if bc.Inherited != nil {
 					a.inherited = true
@@ -308,4 +433,27 @@ func (as *assessor) sspFacts() {
 			a.requirement = a.observation
 		}
 	}
+}
+
+// providedFor is the provided-uuids a control inherits on a component: from
+// that component's statements when it has inherited ones, otherwise from
+// every component's, so a finding that names no component, or another one,
+// still answers to its provider.
+func providedFor(ir oscal.ImplementedRequirement, component string) []string {
+	var own, all []string
+	for _, bc := range deref(ir.ByComponents) {
+		for _, in := range deref(bc.Inherited) {
+			if in.ProvidedUuid == "" {
+				continue
+			}
+			all = append(all, in.ProvidedUuid)
+			if bc.ComponentUuid == component {
+				own = append(own, in.ProvidedUuid)
+			}
+		}
+	}
+	if len(own) > 0 {
+		return own
+	}
+	return all
 }

@@ -455,8 +455,9 @@ func Roll(kids []Agg) (a Agg) {
  <div class="cols2">
   <div><h3>Cell rules</h3><ul>
    <li>Fill: projected pass ratio at the horizon</li>
-   <li>Blocks ATO: any open risk with <code>blocks-ato</code></li>
-   <li>Outline: an expiry or milestone falls inside the window</li>
+   <li>Blocks ATO: any open risk with <code>blocks-ato</code>; a closed or deviation-approved risk no longer blocks</li>
+   <li>Outline: an expiry or open milestone falls inside the window</li>
+   <li>Inherited: down when the provider's half is down; a provider's blocker does not propagate</li>
    <li>Columns sort by blockers, then pass ratio; nominal columns collapse</li>
   </ul></div>
   <div><h3>Next-best-action rank</h3><ul>

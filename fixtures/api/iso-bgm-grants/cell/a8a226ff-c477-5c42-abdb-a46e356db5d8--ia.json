@@ -11,6 +11,15 @@
       "expires": "2026-09-28",
       "blocksAto": false,
       "chain": "e788fca4-e10c-5ce9-8d3a-de75bf39cbc1"
+    },
+    {
+      "controlId": "ia-5",
+      "component": "1e0d3586-ddd0-59bd-97f9-19eaad9c6aea",
+      "state": "degraded",
+      "reason": "Inherited, and the provider's ia-5 is down at the 2026-10-15 horizon.",
+      "expires": "2027-07-22",
+      "blocksAto": false,
+      "chain": "c1b006fa-40f2-5b86-86c5-9017c95069c0"
     }
   ]
 }

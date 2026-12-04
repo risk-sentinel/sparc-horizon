@@ -21,14 +21,41 @@ func Roll(kids []Agg) (a Agg) {
 }
 ```
 
+## What a control reads from its documents
+
+| Input | Read from | Rule |
+|---|---|---|
+| Failing | The finding's `target.status.state` | `not-satisfied` is failing. A later result overrides an earlier one for the same control and component |
+| Expires | The observation's native `expires` | The earliest across the finding's observations governs: a claim is only as current as its stalest evidence |
+| Milestone | A POA&M item naming the finding, risk or observation; its risks' remediations; their tasks of type `milestone` | The earliest milestone still open. Open means the risk is still open and the remediation is not `completed`. The date is the task's `on-date`, or the end of its `within-date-range`. Tasks nest, and nested milestones count |
+| Blocks ATO | The risk's `blocks-ato` prop **and** its `status` | Only `closed` and `deviation-approved` end a risk. Any other status, including one OSCAL does not define or none, still blocks: an unreadable status fails towards showing the risk |
+| Inherited | The SSP's `by-components[].inherited[].provided-uuid`, joined to the provider SSP's `export.provided[].uuid` | The control is also down when the provider's assessment of that control is down: on the providing component if the provider assessed it, otherwise on any component. Followed through chains of providers, eight deep, so a cycle in the documents terminates |
+
+**An inherited control is only as current as its provider's.** The leveraging boundary's own
+half (its `satisfied` statement, assessed by its own findings) and the provider's half must both
+be current for the control to pass. A provider's **blocker does not propagate**: it blocks the
+provider's authorization, and how far it reaches into the boundaries that leverage it is the
+blast radius (P6), not a red cell here. An inheritance that does not resolve, because no SSP in
+the set exports the provided uuid or the provider never assessed the control, is reported, and
+the control is judged on its own evidence.
+
+A reason never names the provider's boundary. It may be outside the caller's tree, and a reason
+must not disclose what a 404 would hide.
+
+**Every cell names its evidence** (threat model TM-3): each observation and POA&M item behind
+each control in it, passing or not, and behind what those controls inherit, by the SHA-256 of
+the carrying document's bytes as received. That list is computed today and not served: a
+provider's half names documents the caller may not be able to see, so it is filtered by the 404
+rule before it is exposed, with materialisation (P2-4).
+
 ## Cell rules
 
 | Channel | Source |
 |---|---|
 | Fill | Projected pass ratio at the horizon: nominal ≥ 95%, watch ≥ 85%, degraded below that |
 | Blocks ATO (red, with `!` glyph) | Any open risk with `blocks-ato` |
-| Outline | An `expires` date or POA&M milestone falls inside the look-ahead window |
-| Inherited | Implemented through an `inherited` statement |
+| Outline | An `expires` date or open POA&M milestone falls inside the look-ahead window |
+| Inherited | Implemented through an `inherited` statement, and down when the provider's half is |
 | Column order | Blockers descending, then pass ratio ascending; nominal columns collapse into `+N` |
 | Column axis | Swapped using SPARC mapping documents (800-53 families or KSI themes) |
 

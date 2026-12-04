@@ -26,6 +26,8 @@
 package view
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -63,6 +65,24 @@ type Document struct {
 	Version string
 	Bytes   []byte
 	Doc     oscal.OscalCompleteSchema
+
+	digest string
+}
+
+// SHA256 is the hex digest of the document's bytes as received: what an
+// export lists, and what a cell's evidence names (TM-3, TM-9). It is computed
+// once, when the document is read, because a View is then shared by
+// concurrent requests and must not write to itself.
+func (d *Document) SHA256() string {
+	if d.digest == "" {
+		return digestOf(d.Bytes)
+	}
+	return d.digest
+}
+
+func digestOf(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
 }
 
 // UUID is the document's own UUID, whatever its model.
@@ -188,7 +208,7 @@ func (s *Set) add(p string, b []byte) {
 		s.note(StageLoad, p, "OSCAL %s is not one of %v; skipped", version, hoscal.SupportedVersions)
 		return
 	}
-	doc := &Document{Path: p, Model: model, Version: version, Bytes: b}
+	doc := &Document{Path: p, Model: model, Version: version, Bytes: b, digest: digestOf(b)}
 	// Only the models this package reads are decoded; any other OSCAL model is
 	// kept as bytes. Decoding one would only test go-oscal's types, and they
 	// refuse valid documents: v0.7.2 and v0.7.3 type mapping-collection's

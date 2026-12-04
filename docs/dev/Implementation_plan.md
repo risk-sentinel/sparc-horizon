@@ -295,6 +295,23 @@ Dockerfile lint
 `Build and smoke the image` is the job that also runs the Playwright suite (S1-11). The rest of the
 ruleset was read back unchanged after the edit.
 
+Added 2026-12-04 (S1-13, owner), after reporting on PR #173 and on `main` (`cfe9c68`). The names
+and their app (GitHub Actions, integration 15368) were read from #173's head-commit check-runs.
+None has a `paths:` filter: `govulncheck.yml` and `contracts.yml` run on every pull request, and
+CodeQL's default setup analyses every pull request to `main`. The ruleset holds 21 contexts:
+
+```text
+govulncheck (module)
+govulncheck (canary)
+Fixture namespace props
+Analyze (go)
+Analyze (javascript-typescript)
+```
+
+Left out on purpose: `PR findings -> HDF`, because it writes evidence and TM-7 says no gate may
+depend on an emit; `SonarCloud Code Analysis`, an external app's check; and `Analyze (actions)` and
+`Analyze (ruby)`, which cover workflow files and a few lines of fixtures.
+
 `Secret scan HDF emit (TruffleHog)` is deliberately **not** in that list: it does not
 run on `pull_request`, so requiring it would block every PR permanently.
 
@@ -458,6 +475,7 @@ closure is legitimate and the remainder is invisible.
 | X-17 | `sparc` | **Sign OSCAL exports** (detached Ed25519, a published instance key), so ingestion can verify a document before reading its role content. TM-1's first requirement | P1 (TM-1) | [#1423](https://github.com/risk-sentinel/sparc/issues/1423) | **Filed** 2026-12-03; SPARC plans it for its next release |
 | X-18 | `dev-sec-ops-baseline` | **`secret-scan-hdf` fails every clean run under hdf 3.8.0:** `scan_receipt.py` writes HDF v2 and `hdf label set` refuses it. Earlier auditor images accepted the call and wrote nothing, so no clean-run receipt has carried labels | S1 evidence (the secret-scan HDF emit) | [#98](https://github.com/risk-sentinel/dev-sec-ops-baseline/issues/98) | **Closed** upstream. v0.12.0 pinned here by #162; the emit has passed on every push to main since (checked 2026-12-04). #172 moves to v0.12.1 |
 | X-19 | `container-build-sign` | **shellcheck 0.12.0 warnings in the shared workflows:** SC2336 (`cp -r` → `cp -R`) in `sca-scan.yml` and `iac-scan.yml`, and SC2337 (`… \| grep -q` under `pipefail` can fail on SIGPIPE) in several dry-run and emit workflows. Horizon carried `cp -R` as a marked `PORT(sparc-horizon)` edit until the re-port | S1 (#170) | [#415](https://github.com/risk-sentinel/container-build-sign/issues/415) | **Closed** 2026-12-04 by container-build-sign#416; re-ported under #151 and the `PORT` edit dropped |
+| X-20 | `container-build-sign` | **`continue-on-error` on the OIDC credential step in `sca-emit-source.yml`** masks a failed emit as green (TM-7). The stopgap for sparc-iac#719, outlived. Horizon carries the removal as a marked `PORT(sparc-horizon)` edit until the re-port | S1 (#18, TM-7) | [#417](https://github.com/risk-sentinel/container-build-sign/issues/417) | **Filed** 2026-12-04 |
 
 ---
 

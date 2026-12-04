@@ -515,6 +515,10 @@ jobs:
           name: cli-binaries
           path: dist
 
+      # sbom-action writes output-file but does not create its folder.
+      - name: Create the SBOM folder
+        run: mkdir -p sbom
+
       - name: SBOM — sparcpull
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:

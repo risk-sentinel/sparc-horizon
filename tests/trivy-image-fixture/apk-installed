@@ -1,0 +1,14 @@
+C:Q1horizonTrivyCanary000000000000000=
+P:apk-tools
+V:2.12.5-r1
+A:x86_64
+S:1
+I:1
+T:Alpine Package Keeper - package manager for alpine
+U:https://gitlab.alpinelinux.org/alpine/apk-tools
+L:GPL-2.0-only
+o:apk-tools
+m:sparc-horizon trivy canary
+t:1600000000
+c:planted
+

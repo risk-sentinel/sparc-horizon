@@ -133,6 +133,30 @@ jobs:
           golangci-lint run ./...
           echo "PASS — golangci-lint clean."
 
+      # A clean run above cannot tell "no gosec findings" from "gosec checked
+      # nothing". The planted G306 in tests/gosec-fixture/ must be reported, under
+      # this repository's own .golangci.yml, or the job fails. testdata/ is
+      # outside ./..., so the plant never reaches the run above (#18).
+      - name: gosec canary (proves gosec still detects)
+        run: |
+          set -uo pipefail
+          dir="${RUNNER_TEMP}/gosec-canary"
+          rm -rf "${dir}" && mkdir -p "${dir}"
+          cp tests/gosec-fixture/testdata/canary.go "${dir}/"
+          printf 'module example.com/gosec-canary\n\ngo 1.27\n' > "${dir}/go.mod"
+          (cd "${dir}" && golangci-lint run --config "${GITHUB_WORKSPACE}/.golangci.yml" \
+            --output.json.path "${dir}/report.json" ./... >/dev/null 2>&1)
+          rc=$?
+          # A missing or unreadable report counts as zero hits, never as a pass.
+          hits="$(jq '[.Issues[]? | select(.FromLinter == "gosec" and (.Text | startswith("G306")))] | length' "${dir}/report.json" 2>/dev/null || echo 0)"
+          hits="${hits:-0}"
+          echo "gosec canary: golangci-lint exit ${rc}, G306 reported ${hits} time(s)"
+          if [ "${rc}" -eq 0 ] || [ "${hits}" -lt 1 ]; then
+            echo "::error::gosec did not report the planted G306 in tests/gosec-fixture/. The lint gate cannot be trusted."
+            exit 1
+          fi
+          echo "PASS — gosec detects the planted G306."
+
       - name: Test with race detector and coverage
         run: |
           set -euo pipefail

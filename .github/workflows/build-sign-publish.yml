@@ -34,6 +34,8 @@ on:
       - cmd/baseline/**
       - internal/baseline/**
       - tests/container-smoke/**
+      - tests/fips/**
+      - tests/trivy-image-fixture/**
   workflow_dispatch:
     inputs:
       version:
@@ -231,6 +233,9 @@ jobs:
           context: .
           file: ./Dockerfile
           platforms: ${{ matrix.platform }}
+          build-args: |
+            VERSION=${{ needs.prepare.outputs.version }}
+            COMMIT=${{ github.sha }}
           outputs: type=oci,dest=/tmp/horizon-${{ matrix.slug }}.tar
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
@@ -301,6 +306,11 @@ jobs:
 
       - name: Smoke the image
         run: tests/container-smoke/smoke.sh "${LOCAL_IMAGE}"
+
+      # The running service binary must report the pinned FIPS 140-3 module
+      # with FIPS mode enabled (#165, SC-13).
+      - name: FIPS 140-3 mode
+        run: tests/fips/check.sh run docker run --rm "${LOCAL_IMAGE}"
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -387,10 +397,172 @@ jobs:
           path: trivy-${{ matrix.slug }}.json
           if-no-files-found: warn
 
+  # ---- Operator CLIs (#165) ---------------------------------------------------
+  # sparcpull and treereport for five platforms, built by the Dockerfile's `cli`
+  # target: the image's pinned Go image, GOFIPS140 and flags. Built, checked and
+  # scanned BEFORE the approval, like the image; signed and attached after it,
+  # from these exact bytes. Nothing is rebuilt.
+  binaries:
+    name: Build the CLI binaries
+    runs-on: ubuntu-24.04
+    needs: [prepare]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build every platform
+        env:
+          V: ${{ needs.prepare.outputs.version }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          docker buildx build --target cli \
+            --build-arg "VERSION=${V}" --build-arg "COMMIT=${SHA}" \
+            --output type=local,dest=dist .
+          n="$(find dist -maxdepth 1 -type f | wc -l)"
+          ls -l dist
+          if [ "${n}" -ne 10 ]; then
+            echo "::error::Expected 10 binaries (2 commands x 5 platforms), got ${n}."
+            exit 1
+          fi
+
+      # Any Go reads build metadata; the binaries were built by the Dockerfile's.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.x"
+          check-latest: true
+
+      # Build metadata for all ten, and the runtime check for the two this
+      # runner can execute: a binary without the module fails the release.
+      - name: FIPS 140-3 module in every binary
+        env:
+          V: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          for b in dist/*; do tests/fips/check.sh meta "${b}"; done
+          for c in sparcpull treereport; do
+            out="$(tests/fips/check.sh run "dist/${c}-linux-amd64")"
+            printf '%s\n' "${out}"
+            grep -qx "${c} ${V}" <<<"${out}" \
+              || { echo "::error::${c}-linux-amd64 does not report version ${V}."; exit 1; }
+          done
+
+      - name: Trivy scan of the binaries
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: rootfs
+          scan-ref: dist
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          list-all-pkgs: true
+          format: json
+          output: trivy-binaries.json
+          exit-code: '0'
+          timeout: 15m
+
+      # Same rule as the image gate: decided from the report, and the report
+      # must have inventoried every binary, or a blind scan would pass.
+      - name: Gate on the scan
+        run: |
+          set -euo pipefail
+          targets="$(jq '[.Results[]? | select(.Class == "lang-pkgs" and ((.Packages // []) | length) > 0)] | length' trivy-binaries.json)"
+          vulns="$(jq '[.Results[]?.Vulnerabilities // [] | length] | add // 0' trivy-binaries.json)"
+          echo "binaries inventoried=${targets}/10 CRITICAL/HIGH=${vulns}"
+          if [ "${targets}" -ne 10 ]; then
+            echo "::error::Trivy inventoried ${targets} of 10 binaries."
+            exit 1
+          fi
+          if [ "${vulns}" -gt 0 ]; then
+            jq -r '.Results[]? | .Target as $t | .Vulnerabilities[]? | "::error::\(.VulnerabilityID) \(.Severity) in \(.PkgName) \(.InstalledVersion) (\($t)), fixed: \(.FixedVersion // "none")"' trivy-binaries.json
+            exit 1
+          fi
+          echo "PASS — 10 binaries inventoried, no CRITICAL/HIGH."
+
+      - name: Upload the binaries
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-binaries
+          path: dist/
+          if-no-files-found: error
+          retention-days: 90
+
+  # One CycloneDX SBOM per binary, by the same Syft the image SBOM uses.
+  binaries-sbom:
+    name: SBOM ${{ matrix.os }}/${{ matrix.arch }}
+    runs-on: ubuntu-24.04
+    needs: [binaries]
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: linux, arch: amd64, ext: "" }
+          - { os: linux, arch: arm64, ext: "" }
+          - { os: darwin, arch: amd64, ext: "" }
+          - { os: darwin, arch: arm64, ext: "" }
+          - { os: windows, arch: amd64, ext: ".exe" }
+    steps:
+      - name: Download the binaries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-binaries
+          path: dist
+
+      # sbom-action writes output-file but does not create its folder.
+      - name: Create the SBOM folder
+        run: mkdir -p sbom
+
+      - name: SBOM — sparcpull
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          file: dist/sparcpull-${{ matrix.os }}-${{ matrix.arch }}${{ matrix.ext }}
+          format: cyclonedx-json
+          output-file: sbom/sparcpull-${{ matrix.os }}-${{ matrix.arch }}.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+          dependency-snapshot: false
+
+      - name: SBOM — treereport
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          file: dist/treereport-${{ matrix.os }}-${{ matrix.arch }}${{ matrix.ext }}
+          format: cyclonedx-json
+          output-file: sbom/treereport-${{ matrix.os }}-${{ matrix.arch }}.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+          dependency-snapshot: false
+
+      - name: Assert each SBOM inventories its binary
+        run: |
+          set -euo pipefail
+          for f in sbom/*.cdx.json; do
+            n="$(jq '.components | length' "${f}")"
+            echo "${f}: ${n} components"
+            if [ "${n}" -lt 1 ]; then
+              echo "::error::${f} has no components; it would describe nothing."
+              exit 1
+            fi
+          done
+
+      - name: Upload the SBOMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-sbom-${{ matrix.os }}-${{ matrix.arch }}
+          path: sbom/
+          if-no-files-found: error
+          retention-days: 90
+
   dry-run-summary:
     name: Dry run — what would publish
     runs-on: ubuntu-24.04
-    needs: [prepare, verify]
+    needs: [prepare, verify, binaries-sbom]
     if: needs.prepare.outputs.dry_run == 'true'
     permissions: {}
     steps:
@@ -406,12 +578,13 @@ jobs:
             echo
             echo "- \`${DOCKERHUB_IMAGE}:${V}\` (plus the minor and major tags$( [ "${LATEST}" = "true" ] && echo ', and latest'))"
             echo "- \`<ECR_REGISTRY>/${ECR_REPO}:${V}\`"
+            echo "- \`sparcpull\` and \`treereport\` for linux, darwin (amd64, arm64) and windows (amd64), FIPS 140-3, each with a CycloneDX SBOM and a Sigstore bundle, plus a signed \`SHA256SUMS\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   build-and-push:
     name: Publish (after approval)
     runs-on: ubuntu-24.04
-    needs: [prepare, verify]
+    needs: [prepare, verify, binaries-sbom]   # the approval covers the image AND the CLIs
     if: needs.prepare.outputs.dry_run != 'true'
     environment: production   # the single release approval; add required reviewers to this environment
     permissions:
@@ -645,6 +818,56 @@ jobs:
           path: ${{ env.SBOM }}
           retention-days: 90
 
+      # ---- Operator CLIs (#165): the bytes the binaries job built and scanned ----
+      - name: Download the CLI binaries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-binaries
+          path: cli
+
+      - name: Download the CLI SBOMs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: cli-sbom-*
+          path: cli
+          merge-multiple: true
+
+      # One Sigstore bundle per binary, and a SHA256SUMS over the binaries and
+      # SBOMs that is itself signed. Same keyless identity as the image: this
+      # workflow at a release tag. Each bundle is verified before release.
+      - name: Sign and verify the CLI binaries
+        working-directory: cli
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          bins=()
+          for f in sparcpull-* treereport-*; do
+            [[ "${f}" == *.cdx.json ]] || bins+=("${f}")
+          done
+          sboms=(*.cdx.json)
+          if [ "${#bins[@]}" -ne 10 ] || [ "${#sboms[@]}" -ne 10 ]; then
+            echo "::error::Expected 10 binaries and 10 SBOMs, got ${#bins[@]} and ${#sboms[@]}."
+            exit 1
+          fi
+          sha256sum "${bins[@]}" "${sboms[@]}" > SHA256SUMS
+          for f in "${bins[@]}" SHA256SUMS; do
+            cosign sign-blob --yes --bundle "${f}.sigstore.json" "${f}" > /dev/null
+            cosign verify-blob --bundle "${f}.sigstore.json" \
+              --certificate-identity-regexp "${CERT_IDENTITY}" \
+              --certificate-oidc-issuer "${CERT_ISSUER}" "${f}" > /dev/null
+            echo "signed and verified: ${f}"
+          done
+          sha256sum -c SHA256SUMS
+          echo "PASS — 10 binaries and SHA256SUMS signed; every bundle verifies."
+
+      - name: Upload the signed CLI release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-release
+          path: cli/
+          if-no-files-found: error
+          retention-days: 90
+
   release:
     name: GitHub Release
     runs-on: ubuntu-24.04
@@ -658,6 +881,18 @@ jobs:
         with:
           name: sbom
           path: sbom
+
+      - name: Download the signed CLI release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-release
+          path: cli
+
+      # For tests/fips/check.sh, which reads the FIPS pin the notes name.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          persist-credentials: false
 
       - name: Create the release
         env:
@@ -689,8 +924,22 @@ jobs:
             echo "  --certificate-oidc-issuer https://token.actions.githubusercontent.com \\"
             echo "  ${DOCKERHUB_IMAGE}@${HUB_DIGEST}"
             echo '```'
+            echo
+            echo "## Operator CLIs"
+            echo
+            echo "\`sparcpull\` and \`treereport\` for linux and darwin (amd64, arm64) and windows (amd64), built with Go's FIPS 140-3 module"
+            echo "(\`GOFIPS140=$(repo/tests/fips/check.sh pin)\`, FIPS mode on by default). Each has a CycloneDX SBOM and a Sigstore bundle;"
+            echo "\`SHA256SUMS\` covers both and is signed. To verify one, for example \`sparcpull-linux-amd64\`:"
+            echo
+            echo '```bash'
+            echo "cosign verify-blob --bundle SHA256SUMS.sigstore.json \\"
+            echo "  --certificate-identity-regexp '${id}' \\"
+            echo "  --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS"
+            echo "sha256sum -c --ignore-missing SHA256SUMS"
+            echo "./sparcpull-linux-amd64 -version   # last line: fips140 mode: enabled"
+            echo '```'
           } > notes.md
           args=(--verify-tag --title "${V}" --notes-file notes.md --generate-notes)
           [ "${PRE}" = "true" ] && args+=(--prerelease)
           [ "${LATEST}" = "true" ] || args+=(--latest=false)
-          gh release create "${V}" -R "${GITHUB_REPOSITORY}" "${args[@]}" sbom/*.cdx.json
+          gh release create "${V}" -R "${GITHUB_REPOSITORY}" "${args[@]}" sbom/*.cdx.json cli/*

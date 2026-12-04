@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-04 (#18, canaries). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-04 (#165). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,23 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-04 — #165 — `feature/165_signed_binaries_fips`
+
+**In flight:** nothing unpushed once the PR is open. Owner: review and merge. **Signing and attaching are provable only by the first real release**, which waits on sparc-iac#856; the PR's dry run proves everything before the approval.
+
+**Owner decisions, 2026-12-04:** container-build-sign manages only the shared images, so Horizon owns its publication, and `build-sign-publish.yml` may differ from `sparc`'s. FIPS 140-3 is the direction, pinned to `GOFIPS140=v1.0.0` (the version, not the `certified` alias). Horizon manages the binaries' supply-chain coverage. Plan approved as proposed, with `-version`. The CodeQL canary was made the 22nd required check.
+
+**Measured before writing:** under `GOFIPS140=v1.0.0`, `go test ./...` passes with the default `fips140=on`; under `fips140=only`, 8 packages panic on `crypto/sha1: use of SHA-1 is not allowed in FIPS 140-only mode`, from `uuid.NewSHA1` (UUIDv5). So `on`. Every binary's only cryptography is the standard library's. Trivy `rootfs` inventories Go binaries (`gobinary`, 3 and 7 modules).
+
+**Open:** confirm CMVP certificate #5247 at NIST before SC-13 leaves `partial`. `csrc.nist.gov` returned 503 on 2026-12-04, twice; the number comes from secondary sources only.
+
+**Rejected:**
+- Building the binaries with `setup-go` on the runner. The `Dockerfile`'s `cli` target uses the image's pinned Go digest, `GOFIPS140` and flags, so the CLIs and the service cannot drift apart.
+- One SBOM per platform covering both commands. The issue asks for one per binary; a matrix of five jobs with two Syft calls each gives that with the image's Syft.
+- Apple notarization and Authenticode. Out of scope; `docs/08` says what operators see without them.
 
 ---
 

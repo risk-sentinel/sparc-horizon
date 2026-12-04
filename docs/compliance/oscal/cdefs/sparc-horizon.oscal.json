@@ -3,8 +3,8 @@
     "uuid": "460aafaf-df97-441c-8f26-fbe0d73eeb22",
     "metadata": {
       "title": "SPARC Horizon",
-      "last-modified": "2026-12-03T00:00:00Z",
-      "version": "0.3.7",
+      "last-modified": "2026-12-04T00:00:00Z",
+      "version": "0.3.8",
       "oscal-version": "1.2.3",
       "roles": [
         {
@@ -266,11 +266,17 @@
               {
                 "uuid": "87dea4c4-6d24-5804-9f03-0ad3fec24dd6",
                 "control-id": "sr-4",
-                "description": "Emitted evidence carries the scanner and its version, the repository, the commit, the ref, the run id, the scan mode and the finding count, so an artifact in the bucket ties back to the run that produced it.",
+                "description": "Emitted evidence carries the scanner and its version, the repository, the commit, the ref, the run id, the scan mode and the finding count, so an artifact in the bucket ties back to the run that produced it. Each release's operator CLIs (#165) are built from the tagged commit by the Dockerfile's pinned Go image, stamped with the release version and commit (reported by -version), scanned, and published with a CycloneDX SBOM and a Sigstore bundle per binary and a signed SHA256SUMS over both, under the same keyless identity as the image.",
                 "props": [
                   {
                     "name": "implementation-status",
                     "value": "implemented"
+                  }
+                ],
+                "links": [
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/.github/workflows/build-sign-publish.yml",
+                    "rel": "implementation"
                   }
                 ]
               },
@@ -464,7 +470,7 @@
                     "rel": "evidence"
                   }
                 ],
-                "remarks": "Owner decisions (2026-11-19): no mTLS unless a FedRAMP requirement calls for it; no per-deployment CA file, with trust following SPARC's trust-store relationship model (sparc#1354) when it lands; no plain http, even for local testing. Partial because the transport to federation peers (P6) is not built, and FIPS 140 mode for the TLS stack is not yet configured."
+                "remarks": "Owner decisions (2026-11-19): no mTLS unless a FedRAMP requirement calls for it; no per-deployment CA file, with trust following SPARC's trust-store relationship model (sparc#1354) when it lands; no plain http, even for local testing. Partial because the transport to federation peers (P6) is not built. The TLS stack runs on Go's FIPS 140-3 module in FIPS mode since #165 (see sc-13)."
               },
               {
                 "uuid": "6954b3c1-8bc2-5c2d-be37-d84b631a10b4",
@@ -491,6 +497,36 @@
                   }
                 ],
                 "remarks": "Partial because token issuance, rotation and storage in the platform secret store belong to the deployment (S2); the prototype reads a local file."
+              },
+              {
+                "uuid": "d800897f-479e-5d78-b1e2-bf97400986f6",
+                "control-id": "sc-13",
+                "description": "The service binary and the operator CLIs (sparcpull, treereport) are built with Go's native FIPS 140-3 module, GOFIPS140=v1.0.0, which Go 1.27.4 resolves to v1.0.0-c2097c7c, and run in FIPS mode by default (fips140=on). The Dockerfile's ARG is the single pin for the image and every CLI binary. CI fails a release, and every pull request's image, unless the running binary reports the pinned module with FIPS mode enabled, and fails any release binary whose build metadata lacks it. fips140=only is not used: UUIDv5 (RFC 9562) is defined over SHA-1, which Horizon's deterministic identifiers use to derive names, not to protect data.",
+                "props": [
+                  {
+                    "name": "implementation-status",
+                    "value": "partial"
+                  }
+                ],
+                "links": [
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/Dockerfile",
+                    "rel": "implementation"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/version/version.go",
+                    "rel": "implementation"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/tests/fips/check.sh",
+                    "rel": "evidence"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/.github/workflows/build-sign-publish.yml",
+                    "rel": "evidence"
+                  }
+                ],
+                "remarks": "Partial: the module's CMVP certificate (reported as #5247) is to be confirmed against NIST's CMVP database before this requirement cites it; the site was unavailable on 2026-12-04. Attestation and evidence signing (P4) is not built, so its own sc-13 claim remains planned. Moving to v1.26.0 is a pin bump once that module is certified; it was on the Modules In Process list on 2026-12-04."
               }
             ]
           }
@@ -813,7 +849,7 @@
         "uuid": "ec79208a-0e55-581f-8aba-b9e1936ec485",
         "type": "software",
         "title": "Attestation and evidence signing",
-        "description": "The fixed evidence chain \u2014 back-matter resource, observation, finding, risk, POA&M item \u2014 with detached signatures over JCS-canonical JSON.",
+        "description": "The fixed evidence chain — back-matter resource, observation, finding, risk, POA&M item — with detached signatures over JCS-canonical JSON.",
         "purpose": "Carry human attestations into the same evidence stream as machine scan results, without either being mistakable for the other.",
         "props": [
           {
@@ -987,7 +1023,7 @@
         },
         {
           "uuid": "13d667cd-96ae-54f4-bcc5-6bfda15158fd",
-          "title": "Amazon EC2 Container Service \u2014 AWS component definition",
+          "title": "Amazon EC2 Container Service — AWS component definition",
           "description": "First deployment: the ECS Fargate service, task definition and task role that run the Horizon container. AWS Labs component UUID ae216b2c-3e56-4578-8336-6443786a09a4.",
           "rlinks": [
             {
@@ -998,7 +1034,7 @@
         },
         {
           "uuid": "e0813bfc-7854-50d0-925e-2dd643653540",
-          "title": "Amazon Simple Storage Service \u2014 AWS component definition",
+          "title": "Amazon Simple Storage Service — AWS component definition",
           "description": "The evidence bucket, its policy and its default encryption. AWS Labs component UUID 1ff9b0f8-6142-441f-978b-7eadee006247.",
           "rlinks": [
             {
@@ -1009,7 +1045,7 @@
         },
         {
           "uuid": "fc2aa248-2a01-5d8b-8df9-902995591ba9",
-          "title": "AWS Key Management Service \u2014 AWS component definition",
+          "title": "AWS Key Management Service — AWS component definition",
           "description": "The key protecting evidence at rest. Horizon's emit role holds GenerateDataKey and Decrypt scoped by ViaService. AWS Labs component UUID 4f340dda-968e-43f7-ad15-f02fc369e344.",
           "rlinks": [
             {
@@ -1020,7 +1056,7 @@
         },
         {
           "uuid": "0888f82d-05c7-5705-acc8-9ce217b8f4fc",
-          "title": "AWS Identity and Access Management \u2014 AWS component definition",
+          "title": "AWS Identity and Access Management — AWS component definition",
           "description": "The emit role and its policy scope. AWS Labs component UUID e356a687-3174-47cf-ad6f-8adf7565aecb.",
           "rlinks": [
             {
@@ -1031,7 +1067,7 @@
         },
         {
           "uuid": "c7f7bb69-65fa-5d03-ba66-7032e889a8b9",
-          "title": "AWS Security Token Service \u2014 AWS component definition",
+          "title": "AWS Security Token Service — AWS component definition",
           "description": "OIDC federation: CI assumes the emit role with a web identity and receives short-lived credentials. AWS Labs component UUID dcefa392-a0ea-48c4-b86a-8c0f72a60e5c.",
           "rlinks": [
             {
@@ -1042,7 +1078,7 @@
         },
         {
           "uuid": "bf36afec-cc93-55d9-90bf-3fbeb14055c6",
-          "title": "AWS Secrets Manager \u2014 AWS component definition",
+          "title": "AWS Secrets Manager — AWS component definition",
           "description": "The signing certificate reference and the OIDC client secret. AWS Labs component UUID 2e24a9e4-8843-4811-9db9-589d06b3916f.",
           "rlinks": [
             {
@@ -1053,7 +1089,7 @@
         },
         {
           "uuid": "460b8836-bcb5-5c3f-ad31-57d8466a27ea",
-          "title": "Elastic Load Balancing v2 \u2014 AWS component definition",
+          "title": "Elastic Load Balancing v2 — AWS component definition",
           "description": "TLS termination in front of the service. AWS Labs component UUID fdfb3f74-81de-42b7-8dcf-cd649a858e7a.",
           "rlinks": [
             {
@@ -1064,7 +1100,7 @@
         },
         {
           "uuid": "4df3888b-c007-5caa-a5f3-fb861c8d35e5",
-          "title": "Amazon CloudWatch Logs \u2014 AWS component definition",
+          "title": "Amazon CloudWatch Logs — AWS component definition",
           "description": "Service logs. AWS Labs component UUID 07ae6d73-9efd-4725-b6aa-5e3512445e99.",
           "rlinks": [
             {
@@ -1075,7 +1111,7 @@
         },
         {
           "uuid": "75c7a013-05e7-5768-98ac-0be8d456724f",
-          "title": "Amazon Elastic Container Registry \u2014 AWS component definition",
+          "title": "Amazon Elastic Container Registry — AWS component definition",
           "description": "The image registry. Build, scan, SBOM and signature are owned by container-build-sign. AWS Labs component UUID 40308594-b177-4dd2-bfd2-57348b65b860.",
           "rlinks": [
             {

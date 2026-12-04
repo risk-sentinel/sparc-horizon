@@ -34,38 +34,33 @@ jobs:
   go:
     name: Go build, vet, lint, test
     runs-on: ubuntu-latest
+    # The toolchain is the org's CI image, pinned by digest (#170):
+    # sparc-ci-runner v0.12.0 ships Go 1.27.4 with gcc and cgo (so -race
+    # works) and golangci-lint. The repository's pins stay the version of
+    # record and the steps below assert the image agrees with them, so a
+    # runner bump that moves a tool fails here rather than quietly changing
+    # what the gate measures.
+    #
+    # The Go patch is now the image's, not the newest on the line. Pinning a
+    # patch pins its known defects; what bounds that is govulncheck.yml,
+    # which fails on a vulnerable standard library, and adopting a new runner
+    # promptly. Pulled anonymously; see contracts.yml's openapi job (#147).
+    container: risksentinel/sparc-ci-runner@sha256:696b62cd851554b91d4ffd592f14add83f4346a2d053574cbc0a8ec955f33935  # v0.12.0
+    # A container job's default shell is `sh -e`; bash keeps the hosted
+    # runner's semantics these scripts were written for (pipefail, <<<).
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          # The MINOR is pinned; the patch is always the newest on that line.
-          #
-          # `go-version-file: go.mod` with `check-latest: false` looks like the
-          # stricter choice and is not. go.mod's directive became `go 1.25.0`
-          # the moment a dependency required that patch, and setup-go then
-          # installed exactly 1.25.0 — which `govulncheck` reports as carrying
-          # three standard-library vulnerabilities, including GO-2026-6218,
-          # reachable from this module. Pinning a Go patch release pins its
-          # known defects, and nothing in this repository would have bumped it:
-          # Dependabot does not update a toolchain version in a workflow.
-          #
-          # Go patch releases are security and bug fixes only, so taking the
-          # newest one on the pinned minor is both safer and closer to what
-          # ships: docs/08-build-deploy.md builds on `golang:1.27`, which is
-          # itself the newest 1.27 patch. The step below asserts the runner's
-          # minor still matches go.mod, so the pin is enforced where it means
-          # something.
-          go-version: "1.27.x"
-          check-latest: true
 
       - name: Assert the toolchain matches the pinned image
         run: |
           set -euo pipefail
-          # docs/08-build-deploy.md builds on golang:1.27. A runner that
-          # silently used a different minor would lint and test something the
-          # shipped image never compiles. This is where the go-version above is
-          # held to go.mod — change one without the other and this fails.
+          # docs/08-build-deploy.md builds on golang:1.27. A runner image that
+          # carried a different minor would lint and test something the
+          # shipped image never compiles. This is where the runner's Go is held
+          # to go.mod — bump one without the other and this fails.
           #
           # Compare major.minor only: the patch is deliberately the newest on
           # the line, and Go 1.26 normalises a `go 1.25` directive to
@@ -97,18 +92,19 @@ jobs:
           go vet ./...
           echo "PASS — go vet clean."
 
-      - name: Install golangci-lint from tools/golangci-lint/go.mod
+      - name: The image's golangci-lint is the pinned golangci-lint
         run: |
           set -euo pipefail
-          # Pinned in its own module, and go.sum locks the whole build graph, not
-          # only the linter's version (#128). Bump it there and in .golangci.yml
-          # together: an unpinned linter silently changes what the gate measures.
-          go -C tools/golangci-lint install github.com/golangci/golangci-lint/v2/cmd/golangci-lint
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          # Pinned in its own module (#128), which the local gate runs with
+          # `go tool -modfile=tools/golangci-lint/go.mod`. CI takes the binary
+          # from the runner image (#170) and holds it to that pin: bump the
+          # module, .golangci.yml and the runner together. An unpinned linter
+          # silently changes what the gate measures.
           want="$(go -C tools/golangci-lint list -m -f '{{.Version}}' github.com/golangci/golangci-lint/v2)"
-          have="$("$(go env GOPATH)/bin/golangci-lint" version --short)"
+          have="$(golangci-lint version --short)"
+          echo "golangci-lint ${have} (tools/golangci-lint/go.mod pins ${want})"
           if [ "v${have#v}" != "${want}" ]; then
-            echo "::error::golangci-lint reports ${have}, but tools/golangci-lint/go.mod pins ${want}."
+            echo "::error::The runner's golangci-lint is ${have}, but tools/golangci-lint/go.mod pins ${want}."
             exit 1
           fi
           echo "PASS — golangci-lint ${want}, as pinned."
@@ -125,7 +121,9 @@ jobs:
             echo "::error::Only ${enabled} linters enabled; the config is not doing its job."
             exit 1
           fi
-          golangci-lint linters | sed -n '/^Enabled/,/^Disabled/p' | grep -qE '(^|[ ,])gosec' \
+          # A here-string, not a pipe: grep -q exits at the first match, and
+          # under pipefail the writer's SIGPIPE could fail this check (SC2337).
+          grep -qE '(^|[ ,])gosec' <<<"$(golangci-lint linters | sed -n '/^Enabled/,/^Disabled/p')" \
             || { echo "::error::gosec is not enabled."; exit 1; }
           echo "PASS — config valid, ${enabled} linters enabled, gosec present."
 

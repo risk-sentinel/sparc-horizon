@@ -139,7 +139,9 @@ jobs:
             at_sha="$(printf '%s\n' "${tags}" | awk -F'|' -v s="${sha}" '$2==s {print $1}' | paste -sd, -)"
             if [ -z "${at_sha}" ]; then
               bad="${bad}\n- \`${repo}@${sha:0:12}\` claims \`${comment}\` but **no tag points at that SHA**"
-            elif ! printf '%s\n' "${tags}" | awk -F'|' -v s="${sha}" '$2==s {print $1}' | grep -qxF "${comment}"; then
+            # A here-string, not a pipe: grep -q exits at the first match, and
+            # under pipefail the writer's SIGPIPE can fail the test (SC2337).
+            elif ! grep -qxF "${comment}" <<<"$(printf '%s\n' "${tags}" | awk -F'|' -v s="${sha}" '$2==s {print $1}')"; then
               bad="${bad}\n- \`${repo}@${sha:0:12}\` claims \`${comment}\` but that SHA is \`${at_sha}\`"
             else
               echo "  OK  ${repo} ${comment} (tags at SHA: ${at_sha})"

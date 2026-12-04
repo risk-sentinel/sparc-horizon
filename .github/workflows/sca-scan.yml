@@ -543,7 +543,7 @@ jobs:
           # record is the only thing distinguishing a clean scan from a broken
           # bridge, so it must never be the file that goes missing.
           if [ -f provenance.json ]; then cp provenance.json sca-reports/; fi
-          if [ -d hdf ]; then cp -r hdf sca-reports/; fi
+          if [ -d hdf ]; then cp -R hdf sca-reports/; fi  # PORT(sparc-horizon): cp -R, shellcheck 0.12 SC2336; upstream container-build-sign#415
           ls -laR sca-reports/
 
       - name: Upload scan reports

@@ -284,29 +284,31 @@ jobs:
   actionlint:
     name: Workflow lint
     runs-on: ubuntu-latest
+    # actionlint and shellcheck come from the org's CI image, pinned by digest
+    # (#170), and are held to the repository's pins below: tools/go.mod for
+    # actionlint (the local gate builds it from there) and SHELLCHECK_VERSION
+    # for shellcheck. A runner bump that moves either fails this job instead
+    # of silently changing what the lint measures. Pulled anonymously; see
+    # the openapi job (#147).
+    container: risksentinel/sparc-ci-runner@sha256:696b62cd851554b91d4ffd592f14add83f4346a2d053574cbc0a8ec955f33935  # v0.12.0
+    # A container job's default shell is `sh -e`; bash keeps the hosted
+    # runner's semantics these scripts were written for (pipefail, <<<).
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # tools/go.mod declares go 1.27, so the runner's preinstalled Go would
-      # fetch a toolchain anyway. The pin and its reasoning are ci.yml's.
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: "1.27.x"
-          check-latest: true
-          cache: false
-
-      - name: Install actionlint from tools/go.mod
+      - name: The image's actionlint is the pinned actionlint
         run: |
           set -euo pipefail
-          # The version is the one tools/go.sum locks, with its whole build
-          # graph (#128). A workflow schema error otherwise yields a 0-second
-          # run with no jobs and no logs, which is why this is a gate.
-          go -C tools install github.com/rhysd/actionlint/cmd/actionlint
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          # A workflow schema error otherwise yields a 0-second run with no
+          # jobs and no logs, which is why this is a gate (#128).
           want="$(go -C tools list -m -f '{{.Version}}' github.com/rhysd/actionlint)"
-          have="$("$(go env GOPATH)/bin/actionlint" -version | head -1)"
+          have="$(actionlint -version | head -1)"
+          echo "actionlint ${have} (tools/go.mod pins ${want})"
           if [ "v${have#v}" != "${want}" ]; then
-            echo "::error::actionlint reports ${have}, but tools/go.mod pins ${want}."
+            echo "::error::The runner's actionlint is ${have}, but tools/go.mod pins ${want}."
             exit 1
           fi
           echo "PASS — actionlint ${want}, as pinned."
@@ -318,34 +320,13 @@ jobs:
       # job stayed green. Measured on actionlint v1.7.12:
       #   shellcheck 0.10.0 on PATH -> rc=1 on the canary, reports SC2012
       #   shellcheck absent         -> rc=0 on the canary
-      - name: Install shellcheck at the pinned version
-        env:
-          SHELLCHECK_VERSION: v0.10.0
-          SHELLCHECK_SHA256: 6c881ab0698e4e6ea235245f22832860544f17ba386442fe7e9d629f8cbedf87
-        run: |
-          set -euo pipefail
-          # Pinned rather than taken from the runner image. An unpinned linter
-          # silently changes what the gate measures when the image is bumped,
-          # and neither guard below catches it: the presence check passes
-          # because some shellcheck is still there, and the canary passes
-          # because SC2012 is stable. The lint's meaning would change between
-          # two runs of identical code with every signal green.
-          url="https://github.com/koalaman/shellcheck/releases/download/${SHELLCHECK_VERSION}/shellcheck-${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
-          # --proto/--proto-redir pin the scheme on the request AND on any
-          # redirect: -L alone will follow a 30x to plain HTTP. The digest below
-          # would catch a substituted archive, but not the downgrade itself, and
-          # the same flags are already used in sonarqube-hdf-emit.yml.
-          curl -sSfL --proto '=https' --proto-redir '=https' --tlsv1.2 --retry 3 \
-            -o /tmp/shellcheck.tar.xz "$url"
-          # Verified against a recorded digest, not trusted because it came
-          # from a release URL over TLS.
-          echo "${SHELLCHECK_SHA256}  /tmp/shellcheck.tar.xz" | sha256sum -c -
-          tar -xJf /tmp/shellcheck.tar.xz -C /tmp
-          install -m 0755 "/tmp/shellcheck-${SHELLCHECK_VERSION}/shellcheck" /usr/local/bin/shellcheck
-
+      # The version assertion matters as much as the presence one: an
+      # unpinned shellcheck changes what the lint means between two runs of
+      # identical code, and neither the presence check nor the SC2012 canary
+      # would notice.
       - name: Assert shellcheck is present, and is the version we pinned
         env:
-          SHELLCHECK_VERSION: v0.10.0
+          SHELLCHECK_VERSION: v0.12.0
         run: |
           set -euo pipefail
           if ! command -v shellcheck >/dev/null 2>&1; then
@@ -356,7 +337,7 @@ jobs:
           want="${SHELLCHECK_VERSION#v}"
           echo "shellcheck ${have} (pinned ${want})"
           if [ "${have}" != "${want}" ]; then
-            echo "::error::shellcheck is ${have} but the pin is ${want}. The version on PATH is not the one this job installed — resolve before trusting the lint below."
+            echo "::error::shellcheck is ${have} but the pin is ${want}. The runner image's shellcheck has moved off the pin — bump the pin with the runner, or resolve, before trusting the lint below."
             exit 1
           fi
           echo "PASS — shellcheck ${have} matches the pin."
@@ -373,7 +354,7 @@ jobs:
             echo "::error::actionlint did NOT flag the planted defect in $FIXTURE. Either shellcheck is no longer wired into actionlint, or the plant was 'fixed'. The workflow lint below cannot be trusted until this is resolved — see tests/actionlint-fixture/README.md and #8."
             exit 1
           fi
-          if ! printf '%s' "$out" | grep -q 'SC2012'; then
+          if ! grep -q 'SC2012' <<<"$out"; then
             echo "::error::actionlint failed on $FIXTURE but not with SC2012. The canary is meant to pin the shellcheck path specifically; investigate before trusting the lint below."
             exit 1
           fi

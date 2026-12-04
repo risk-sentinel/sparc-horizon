@@ -52,6 +52,8 @@ that updates out of band goes stale unnoticed, which is the failure this file ex
 
 **Measured in v0.12.0:** Go 1.27.4 with gcc and `CGO_ENABLED=1`, golangci-lint 2.15.0, actionlint 1.7.12, govulncheck 1.10.0, shellcheck 0.12.0, jq, gawk, uid 1001. The last two disagreed with our pins (1.9.0, 0.10.0), so the pins moved.
 
+**shellcheck 0.12.0 found four warnings** the 0.10.0 pin never reported. Three were real SC2337 races in our scripts (`… | grep -q` under `pipefail`), now here-strings. The fourth, SC2336 `cp -r` in the ported `sca-scan.yml`, is a `PORT(sparc-horizon)` edit to `cp -R` (owner decision), filed upstream as container-build-sign#415 (X-19). **Drop that marker at the next re-port of `sca-scan.yml` once #415 lands.**
+
 ---
 
 ## 2026-12-03 — #168 — `feature/168_platform_neutral`

@@ -46,6 +46,11 @@ jobs:
     # which fails on a vulnerable standard library, and adopting a new runner
     # promptly. Pulled anonymously; see contracts.yml's openapi job (#147).
     container: risksentinel/sparc-ci-runner@sha256:696b62cd851554b91d4ffd592f14add83f4346a2d053574cbc0a8ec955f33935  # v0.12.0
+    # A container job's default shell is `sh -e`; bash keeps the hosted
+    # runner's semantics these scripts were written for (pipefail, <<<).
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -116,7 +121,9 @@ jobs:
             echo "::error::Only ${enabled} linters enabled; the config is not doing its job."
             exit 1
           fi
-          golangci-lint linters | sed -n '/^Enabled/,/^Disabled/p' | grep -qE '(^|[ ,])gosec' \
+          # A here-string, not a pipe: grep -q exits at the first match, and
+          # under pipefail the writer's SIGPIPE could fail this check (SC2337).
+          grep -qE '(^|[ ,])gosec' <<<"$(golangci-lint linters | sed -n '/^Enabled/,/^Disabled/p')" \
             || { echo "::error::gosec is not enabled."; exit 1; }
           echo "PASS — config valid, ${enabled} linters enabled, gosec present."
 

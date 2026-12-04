@@ -291,6 +291,11 @@ jobs:
     # of silently changing what the lint measures. Pulled anonymously; see
     # the openapi job (#147).
     container: risksentinel/sparc-ci-runner@sha256:696b62cd851554b91d4ffd592f14add83f4346a2d053574cbc0a8ec955f33935  # v0.12.0
+    # A container job's default shell is `sh -e`; bash keeps the hosted
+    # runner's semantics these scripts were written for (pipefail, <<<).
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -349,7 +354,7 @@ jobs:
             echo "::error::actionlint did NOT flag the planted defect in $FIXTURE. Either shellcheck is no longer wired into actionlint, or the plant was 'fixed'. The workflow lint below cannot be trusted until this is resolved — see tests/actionlint-fixture/README.md and #8."
             exit 1
           fi
-          if ! printf '%s' "$out" | grep -q 'SC2012'; then
+          if ! grep -q 'SC2012' <<<"$out"; then
             echo "::error::actionlint failed on $FIXTURE but not with SC2012. The canary is meant to pin the shellcheck path specifically; investigate before trusting the lint below."
             exit 1
           fi

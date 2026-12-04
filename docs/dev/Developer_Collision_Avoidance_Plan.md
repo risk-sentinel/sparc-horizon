@@ -187,7 +187,7 @@ matching pin moves in the same PR, which is the intended behaviour: the gate nev
 with a tool nobody chose. (shellcheck used to be a release tarball with its own digest;
 the runner's digest now covers it.)
 
-### 2.4c `sonar-project.properties` — paths that must track reality
+### 2.4c `.sonarcloud.properties` — paths that must track reality
 
 Its exclusions name directories by path, and **a path that stops matching excludes
 nothing, silently.** There is no error for an exclusion that matches no file, so

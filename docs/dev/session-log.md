@@ -54,6 +54,11 @@ that updates out of band goes stale unnoticed, which is the failure this file ex
 
 **Post-#175, open:** `SonarQube HDF emit` and `Secret scan HDF emit` failed on `257d40b`, twice, on **Docker Hub's pull limit** for the account both jobs authenticate with ("Docker Personal"), pulling `sparc-ci-runner` and `sparc-auditor`. Not TM-7: the Sonar job never reached the credential step. Re-run when the limit resets. **Risk:** required checks pull `sparc-ci-runner` too, so a rate limit can block PRs.
 
+**Found by this PR's first run (all red, all fixed here):**
+- **GitHub runs `run:` steps as `bash -e`.** `set -uo pipefail` does not turn `-e` off, so capturing an expected non-zero exit with `out=$(…); rc=$?` kills the step first. Both the gosec and hadolint canaries failed that way; the local two-way tests had run the extracted scripts without `-e`. Fixed with `|| rc=$?`, and re-tested under `bash -e`.
+- **The CodeQL side-run is accepted beside default setup** (`upload: never`), answering the open question. But it extracted nothing from `.codeql-canary-src/`: the JavaScript extractor skips dot-directories. The repo is now checked out into `repo/` and the canary sits in `codeql-canary-src/`. The rule count read `tool.driver.rules`; CodeQL lists rules under `tool.extensions`.
+- **SonarCloud never read `sonar-project.properties`.** Automatic analysis reads `.sonarcloud.properties` only, so `tests/**`, `demo/**` and the test inclusions never applied. #175's demo exclusion did nothing, and #42 was closed on a false premise (reopened; this PR closes it). Renamed. S1-4's line-count match counted `_test.go` as source; re-measure after merge.
+
 **Rejected:** a new required job per canary. A step in the job that already runs the scanner fails a check that is already required, needs no ruleset change, and cannot be skipped independently of the scan it vouches for.
 
 ---

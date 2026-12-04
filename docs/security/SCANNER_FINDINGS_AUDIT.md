@@ -70,6 +70,11 @@ pipeline as a dry run, with the pinned Trivy, on both architectures.
   replaces, and their packed style is deliberate (`CLAUDE.md`). **Review:** lift the exclusion if a demo is kept
   past P3, and retire it when `demo/` is deleted.
 - **Exclusion: `tests/**`**, so the planted canaries are never "fixed" by someone clearing a finding (#42).
+- **Correction, 2026-12-04:** none of these settings applied until #18's canary PR. They sat in
+  `sonar-project.properties`, which automatic analysis ignores; it reads `.sonarcloud.properties`. The evidence:
+  `main`'s analysis counted 28 lines of Ruby, which exist only in `tests/sparc-namespace-rule/`, and the canary
+  `tests/hadolint-fixture/canary.Dockerfile` failed the PR's quality gate. S1-4's line-count match was therefore
+  measured with `_test.go` files counted as source, and is re-measured once `main` is analysed with the renamed file.
 
 ### Secrets
 
@@ -126,6 +131,6 @@ maintainer may remove one, or retire a baseline entry as `remediated`.
 
 - `docs/dev/issue_rules.md`: "Suppressing scanner findings", "Security pipeline requirements"
 - `container-baseline.yml`, `.security/sca-allowlist.yaml`, `.trufflehog-exclude-paths`, `.golangci.yml`,
-  `sonar-project.properties`
+  `.sonarcloud.properties`
 - `docs/compliance/nist-sp800-53-rev5-mapping.md`: RA-5 and SI-2 are evidenced by this pipeline
 - `docs/compliance/threat-model.md`: TM-7, a stalled pipeline as a silent denial of evidence

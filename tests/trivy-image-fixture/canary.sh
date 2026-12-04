@@ -32,11 +32,11 @@ case "${1:-}" in
       '[.Results[]?.Vulnerabilities[]? | select(.VulnerabilityID == $id and .Severity == "CRITICAL")] | length' \
       "${report}")"
     echo "Trivy canary: os=${os:-none}, ${want_cve} CRITICAL matches=${hits}"
-    if [ "${os}" != "alpine" ]; then
+    if [[ "${os}" != "alpine" ]]; then
       echo "::error::Trivy did not identify the canary image's OS (got '${os:-none}'). The container gate cannot be trusted."
       exit 1
     fi
-    if [ "${hits}" -lt 1 ]; then
+    if [[ "${hits}" -lt 1 ]]; then
       echo "::error::Trivy did not report the planted ${want_cve} (CRITICAL) in apk-tools 2.12.5-r1. The container gate cannot be trusted."
       exit 1
     fi

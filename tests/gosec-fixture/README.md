@@ -20,6 +20,6 @@ The step fails unless gosec reports G306.
 - `testdata/` is skipped by `go list ./...`, so the repository's own lint run, `go vet`, `go test`, govulncheck and
   CodeQL's Go extraction never see it.
 - There is no `go.mod` here; it is written at run time, so no SBOM or dependency scanner catalogs a module.
-- SonarCloud excludes `tests/**` (`sonar-project.properties`).
+- SonarCloud excludes `tests/**` (`.sonarcloud.properties`).
 
 Do not "fix" the file. Fixing it is how the canary stops being one.

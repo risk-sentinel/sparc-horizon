@@ -11,7 +11,7 @@ canary proves the CodeQL engine and query pack still detect a planted defect.
 
 ## How it is used
 
-`codeql-canary.yml` copies the file to a `.js` file under a scratch directory in the workspace, runs
+`codeql-canary.yml` checks the repository out into `repo/`, copies the file to `codeql-canary-src/canary.js` beside it (not a dot-directory: the JavaScript extractor skips hidden paths), runs
 `github/codeql-action` over that directory only, with the default query suite and **`upload: never`**, and fails
 unless the SARIF contains a `js/incomplete-sanitization` result.
 

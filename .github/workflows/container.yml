@@ -52,9 +52,11 @@ jobs:
       # nothing. The planted DL3007 must be reported, or the job fails (#18).
       - name: hadolint canary (proves hadolint still detects)
         run: |
-          set -uo pipefail
-          out="$(docker run --rm -i "${HADOLINT_IMAGE}" < tests/hadolint-fixture/canary.Dockerfile 2>&1)"
-          rc=$?
+          set -euo pipefail
+          # The run shell is `bash -e`: capture the expected non-zero exit with
+          # `|| rc=$?`, or the step dies before it can check the output.
+          rc=0
+          out="$(docker run --rm -i "${HADOLINT_IMAGE}" < tests/hadolint-fixture/canary.Dockerfile 2>&1)" || rc=$?
           printf '%s\n' "${out}"
           if [ "${rc}" -eq 0 ] || ! grep -q 'DL3007' <<<"${out}"; then
             echo "::error::hadolint did not report the planted DL3007 in tests/hadolint-fixture/ (exit ${rc}). The Dockerfile lint cannot be trusted."

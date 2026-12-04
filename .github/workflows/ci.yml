@@ -139,14 +139,16 @@ jobs:
       # outside ./..., so the plant never reaches the run above (#18).
       - name: gosec canary (proves gosec still detects)
         run: |
-          set -uo pipefail
+          set -euo pipefail
           dir="${RUNNER_TEMP}/gosec-canary"
           rm -rf "${dir}" && mkdir -p "${dir}"
           cp tests/gosec-fixture/testdata/canary.go "${dir}/"
           printf 'module example.com/gosec-canary\n\ngo 1.27\n' > "${dir}/go.mod"
+          # The run shell is `bash -e`: capture the expected non-zero exit with
+          # `|| rc=$?`, or the step dies before it can read the report.
+          rc=0
           (cd "${dir}" && golangci-lint run --config "${GITHUB_WORKSPACE}/.golangci.yml" \
-            --output.json.path "${dir}/report.json" ./... >/dev/null 2>&1)
-          rc=$?
+            --output.json.path "${dir}/report.json" ./... >/dev/null 2>&1) || rc=$?
           # A missing or unreadable report counts as zero hits, never as a pass.
           hits="$(jq '[.Issues[]? | select(.FromLinter == "gosec" and (.Text | startswith("G306")))] | length' "${dir}/report.json" 2>/dev/null || echo 0)"
           hits="${hits:-0}"

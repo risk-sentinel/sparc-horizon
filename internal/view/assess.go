@@ -328,23 +328,37 @@ func (as *assessor) poams() {
 func openMilestone(item oscal.PoamItem, risks map[string]oscal.Risk) *time.Time {
 	var earliest *time.Time
 	for _, rr := range deref(item.RelatedRisks) {
-		r, ok := risks[rr.RiskUuid]
-		if !ok || !project.RiskStillOpen(r.Status) {
-			continue
-		}
-		for _, rem := range deref(r.Remediations) {
-			if rem.Lifecycle == "completed" {
-				continue
-			}
-			for _, due := range milestoneDates(deref(rem.Tasks)) {
-				if earliest == nil || due.Before(*earliest) {
-					d := due
-					earliest = &d
-				}
-			}
+		if r, ok := risks[rr.RiskUuid]; ok {
+			earliest = earlierOf(earliest, riskMilestone(r))
 		}
 	}
 	return earliest
+}
+
+// riskMilestone is the earliest milestone still open on one risk, or nil.
+func riskMilestone(r oscal.Risk) *time.Time {
+	if !project.RiskStillOpen(r.Status) {
+		return nil
+	}
+	var earliest *time.Time
+	for _, rem := range deref(r.Remediations) {
+		if rem.Lifecycle == "completed" {
+			continue
+		}
+		for _, due := range milestoneDates(deref(rem.Tasks)) {
+			d := due
+			earliest = earlierOf(earliest, &d)
+		}
+	}
+	return earliest
+}
+
+// earlierOf is the earlier of two optional dates; nil is "none".
+func earlierOf(a, b *time.Time) *time.Time {
+	if a == nil || b != nil && b.Before(*a) {
+		return b
+	}
+	return a
 }
 
 // milestoneDates are the due dates of the milestone tasks in a task tree.

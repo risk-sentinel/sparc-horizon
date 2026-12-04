@@ -417,7 +417,7 @@ func TestCellsNameTheirEvidence(t *testing.T) {
 	var fromProvider bool
 	for i, e := range ev {
 		kinds[e.Kind] = true
-		if i > 0 && !evidenceBefore(ev[i-1], e) {
+		if i > 0 && !evidenceLess(ev[i-1], e) {
 			t.Errorf("evidence not sorted, or repeated, at %d: %+v after %+v", i, e, ev[i-1])
 		}
 		if want, ok := exported[e.Path]; ok && want != e.Document {
@@ -451,16 +451,4 @@ func TestCellsNameTheirEvidence(t *testing.T) {
 	if !withPOAM {
 		t.Error("no cell on Grants names a POA&M item, although its failing findings carry them")
 	}
-}
-
-// evidenceBefore is CellEvidence's order, strictly: a repeat is not before
-// itself.
-func evidenceBefore(x, y project.Evidence) bool {
-	if x.Path != y.Path {
-		return x.Path < y.Path
-	}
-	if x.Kind != y.Kind {
-		return x.Kind < y.Kind
-	}
-	return x.UUID < y.UUID
 }

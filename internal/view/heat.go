@@ -342,39 +342,42 @@ func (v *View) CellEvidence(party, id, col string, at time.Time) ([]project.Evid
 	}
 	_, bs, _ := v.node(party, id)
 	seen := map[project.Evidence]bool{}
-	var out []project.Evidence
-	var walk func(a *assessment, depth int)
-	walk = func(a *assessment, depth int) {
-		for _, e := range a.evidence {
-			if !seen[e] {
-				seen[e] = true
-				out = append(out, e)
-			}
-		}
-		if depth == 0 {
-			return
-		}
-		for _, p := range a.providers {
-			walk(p, depth-1)
-		}
-	}
 	for _, b := range bs {
 		as := v.assessed[b.id()]
 		for i := range as {
 			if as[i].nist && as[i].family == col {
-				walk(&as[i], maxInheritance)
+				as[i].collectEvidence(seen, maxInheritance)
 			}
 		}
 	}
-	sort.Slice(out, func(i, j int) bool {
-		x, y := out[i], out[j]
-		if x.Path != y.Path {
-			return x.Path < y.Path
-		}
-		if x.Kind != y.Kind {
-			return x.Kind < y.Kind
-		}
-		return x.UUID < y.UUID
-	})
+	out := make([]project.Evidence, 0, len(seen))
+	for e := range seen {
+		out = append(out, e)
+	}
+	sort.Slice(out, func(i, j int) bool { return evidenceLess(out[i], out[j]) })
 	return out, true
+}
+
+// collectEvidence adds an assessment's evidence, and its providers', to a set.
+func (a *assessment) collectEvidence(into map[project.Evidence]bool, depth int) {
+	for _, e := range a.evidence {
+		into[e] = true
+	}
+	if depth == 0 {
+		return
+	}
+	for _, p := range a.providers {
+		p.collectEvidence(into, depth-1)
+	}
+}
+
+// evidenceLess orders evidence by path, then kind, then uuid.
+func evidenceLess(x, y project.Evidence) bool {
+	if x.Path != y.Path {
+		return x.Path < y.Path
+	}
+	if x.Kind != y.Kind {
+		return x.Kind < y.Kind
+	}
+	return x.UUID < y.UUID
 }

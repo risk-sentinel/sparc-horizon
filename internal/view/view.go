@@ -84,6 +84,19 @@ type providedControl struct {
 // An inheritance that does not resolve is reported, never dropped: the
 // control is then judged on its own evidence, and the report says so.
 func (v *View) resolveProviders() {
+	provided := v.providedIndex()
+	for _, b := range v.links.boundaries {
+		as := v.assessed[b.id()]
+		for i := range as {
+			for _, id := range as[i].provided {
+				as[i].providers = append(as[i].providers, v.resolveProvided(b, &as[i], id, provided)...)
+			}
+		}
+	}
+}
+
+// providedIndex keys every `export.provided` statement in the set by uuid.
+func (v *View) providedIndex() map[string]providedControl {
 	provided := map[string]providedControl{}
 	for _, b := range v.links.boundaries {
 		for _, ir := range b.plan.ControlImplementation.ImplementedRequirements {
@@ -97,23 +110,22 @@ func (v *View) resolveProviders() {
 			}
 		}
 	}
-	for _, b := range v.links.boundaries {
-		as := v.assessed[b.id()]
-		for i := range as {
-			for _, id := range as[i].provided {
-				pc, ok := provided[id]
-				if !ok {
-					v.set.note(StageAssess, b.ssp.Path, "%s inherits provided statement %s, which no SSP in the set exports; judged on its own evidence", as[i].controlID, id)
-					continue
-				}
-				found := v.providerAssessments(pc)
-				if len(found) == 0 {
-					v.set.note(StageAssess, b.ssp.Path, "%s inherits from %s, which has no assessment of %s; judged on its own evidence", as[i].controlID, pc.b.name, pc.control)
-				}
-				as[i].providers = append(as[i].providers, found...)
-			}
-		}
+	return provided
+}
+
+// resolveProvided is the provider assessments one provided uuid resolves to,
+// reporting the uuid when it resolves to none.
+func (v *View) resolveProvided(b *boundary, a *assessment, id string, provided map[string]providedControl) []*assessment {
+	pc, ok := provided[id]
+	if !ok {
+		v.set.note(StageAssess, b.ssp.Path, "%s inherits provided statement %s, which no SSP in the set exports; judged on its own evidence", a.controlID, id)
+		return nil
 	}
+	found := v.providerAssessments(pc)
+	if len(found) == 0 {
+		v.set.note(StageAssess, b.ssp.Path, "%s inherits from %s, which has no assessment of %s; judged on its own evidence", a.controlID, pc.b.name, pc.control)
+	}
+	return found
 }
 
 // providerAssessments are the provider's assessments of a provided control:

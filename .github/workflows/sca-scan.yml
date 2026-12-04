@@ -1,4 +1,4 @@
-# PORTED from risk-sentinel/container-build-sign:.github/workflows/sca-scan.yml at a07c7da6f7c1.
+# PORTED from risk-sentinel/container-build-sign:.github/workflows/sca-scan.yml at d0b0c3bfc8be.
 # MIT licence: .github/ported/LICENSE-container-build-sign. Provenance, digests and
 # the drift check: .github/ported/PROVENANCE.json, ported-workflow-drift.yml.
 #
@@ -459,14 +459,14 @@ jobs:
 
       - name: Install hdf-cli (pinned, checksum-verified)
         if: always() && inputs.emit_evidence
-        uses: ./.github/actions/hdf-install  # PORT(sparc-horizon): local copy; upstream pins @c4ba069 (#208)
+        uses: ./.github/actions/hdf-install  # PORT(sparc-horizon): local copy; upstream pins @a07c7da (#208)
         with:
           version: ${{ env.HDF_CLI_VERSION }}
 
       - name: Grype results → labeled OHDF
         id: hdf_grype
         if: always() && inputs.emit_evidence
-        uses: ./.github/actions/hdf-evidence  # PORT(sparc-horizon): local copy; upstream pins @c4ba069 (#208)
+        uses: ./.github/actions/hdf-evidence  # PORT(sparc-horizon): local copy; upstream pins @a07c7da (#208)
         with:
           from: grype
           input: sca-reports/grype-results.json
@@ -488,7 +488,7 @@ jobs:
       - name: Trivy JSON → labeled OHDF
         id: hdf_trivy
         if: always() && inputs.emit_evidence && inputs.secondary_signal
-        uses: ./.github/actions/hdf-evidence  # PORT(sparc-horizon): local copy; upstream pins @c4ba069 (#208)
+        uses: ./.github/actions/hdf-evidence  # PORT(sparc-horizon): local copy; upstream pins @a07c7da (#208)
         with:
           from: trivy
           input: sca-reports/trivy-fs-evidence.json
@@ -512,7 +512,7 @@ jobs:
       - name: Write the provenance record
         id: evidence
         if: always() && inputs.emit_evidence
-        uses: ./.github/actions/evidence-provenance  # PORT(sparc-horizon): local copy; upstream pins @c4ba069 (#208)
+        uses: ./.github/actions/evidence-provenance  # PORT(sparc-horizon): local copy; upstream pins @a07c7da (#208)
         with:
           lane: sca-source
           output: provenance.json
@@ -543,7 +543,7 @@ jobs:
           # record is the only thing distinguishing a clean scan from a broken
           # bridge, so it must never be the file that goes missing.
           if [ -f provenance.json ]; then cp provenance.json sca-reports/; fi
-          if [ -d hdf ]; then cp -R hdf sca-reports/; fi  # PORT(sparc-horizon): cp -R, shellcheck 0.12 SC2336; upstream container-build-sign#415
+          if [ -d hdf ]; then cp -R hdf sca-reports/; fi
           ls -laR sca-reports/
 
       - name: Upload scan reports

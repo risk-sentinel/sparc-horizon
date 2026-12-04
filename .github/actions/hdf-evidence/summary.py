@@ -7,7 +7,7 @@ needs no network and no npm, so it also runs in the offline selftest.
 
 Reads both shapes the CLI emits:
   native  -> baselines[].requirements[]
-  hdf@1   -> profiles[].controls[]
+  hdf@2   -> profiles[].controls[]
 
 Severity bands follow Heimdall's impact scale:
   0.9-1.0 critical | 0.7-0.8 high | 0.4-0.6 medium | 0.1-0.3 low | 0.0 none

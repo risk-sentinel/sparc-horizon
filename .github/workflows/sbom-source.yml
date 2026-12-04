@@ -1,4 +1,4 @@
-# PORTED from risk-sentinel/container-build-sign:.github/workflows/sbom-source.yml at a07c7da6f7c1.
+# PORTED from risk-sentinel/container-build-sign:.github/workflows/sbom-source.yml at d0b0c3bfc8be.
 # MIT licence: .github/ported/LICENSE-container-build-sign. Provenance, digests and
 # the drift check: .github/ported/PROVENANCE.json, ported-workflow-drift.yml.
 #

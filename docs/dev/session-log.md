@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-04 (#165). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-04 (#18, v0.1.0 release prep). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,18 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-04 — #18 (v0.1.0 release prep) — `feature/18_release_prep`
+
+**In flight:** nothing unpushed once the PR is open. **Next, after it merges: the owner pushes a signed `v0.1.0` tag** (`git tag -s v0.1.0 -m v0.1.0 && git push origin v0.1.0`) and approves `production`. That release is the only end-to-end proof for #165, S1-9 and S1-10, and S1's signing exit criterion. Then verify the assets from a clean machine.
+
+**Release prerequisites, all checked 2026-12-04:** `SPARC_HORIZON_PUBLISH_ARN` is an org secret visible to sparc-horizon only (set 18:59:47Z by the owner from `terraform output -raw`, never printed). `ECR_REGISTRY`, `AWS_REGION`, `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` are org secrets visible here. sparc-iac#856 is closed, ECR repository `sparc-horizon`. Docker Hub `risksentinel/sparc-horizon` created 19:08:12Z, public. `production` exists (v* tags, one reviewer).
+
+**Corrected mid-session:** I first reported the publish ARN invisible to this repository. The org-secrets list I read had exactly 30 names, the API's default page; the secret was on page 2 of 52. Lists are now read with `--paginate`.
+
+**Owner decision, 2026-12-04:** the Docker Hub repository is `risksentinel/sparc-horizon`, matching ECR, the GitHub repository and the signing identity. A `risksentinel/horizon` repository was also created that day (public, empty); it is unused and can be deleted. `SPARC_HORIZON_EMIT_ARN` is still a repository secret; moving it to org level needs the repository copy deleted, or it shadows the org one.
 
 ---
 

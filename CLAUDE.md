@@ -58,8 +58,12 @@ The container and env-var contract for the future Go binary are in
 `docs/08-build-deploy.md`. Two corrections to that file, decided when this repo
 joined the estate: its `deploy/terraform/` and `deploy/helm/` sketch is
 **superseded** — all AWS Terraform lives in `sparc-iac`, and Kubernetes is not a
-prototype target — and the image is built, scanned, signed, and published by
-`container-build-sign`'s pipeline rather than by a hand-rolled Dockerfile build.
+prototype target — and the image is built, scanned, signed, and published by this
+repository's own `build-sign-publish.yml` rather than by a hand-rolled Dockerfile
+build. **`container-build-sign` manages only the shared org images**; Horizon, like
+`sparc`, owns its own publication pattern (the image, and the CLI binaries of #165),
+and may differ from `sparc`'s where it needs to. FIPS 140-3 (`GOFIPS140`) is the
+direction for both the image and the binaries (#165).
 The deliverables are platform-neutral: the signed OCI image, the CLI binaries
 (#165), and the `HORIZON_*` configuration contract, none of which names a cloud.
 Horizon must run wherever SPARC runs (AWS EC2 or ECS, Azure, on premises).
@@ -68,12 +72,12 @@ platform specifics live in the deployment (`sparc-iac` for AWS), never in the co
 or the image, and a change that would tie Horizon to one platform (a cloud SDK in
 the service, a provider-specific secret or storage API) is flagged when proposed.
 
-**That pipeline runs here as a ported copy, not as a call.** This repository is
+**The shared scanning workflows run here as a ported copy, not as a call.** This repository is
 public (2026-09-28) and `container-build-sign` is internal, and a public repository
 cannot call an internal one's reusable workflows. So `sbom-source.yml`,
 `sca-scan.yml`, `sca-emit-source.yml` and their composite actions are copied into
-`.github/` (#84), and `build-sign-publish.yml` follows the same way with the
-Dockerfile (S1-8). A ported file is byte-identical to upstream except for edits
+`.github/` (#84). `build-sign-publish.yml` is **not** a port: it is Horizon's own,
+modelled on `sparc`'s (#113). A ported file is byte-identical to upstream except for edits
 marked `PORT(sparc-horizon)`. A fix belongs **upstream first**, filed as an issue
 there, and is then re-ported. Provenance and upstream digests are in
 `.github/ported/PROVENANCE.json`; `ported-workflow-drift.yml` files an issue when

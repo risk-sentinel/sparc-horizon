@@ -41,9 +41,10 @@ RUN go mod download
 COPY cmd/ cmd/
 COPY internal/ internal/
 # Static binary: nothing to link against at runtime (CM-7, SI-7).
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOFIPS140=${GOFIPS140} \
+RUN pkg=github.com/risk-sentinel/sparc-horizon/internal/version \
+    && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOFIPS140=${GOFIPS140} \
     go build -trimpath \
-      -ldflags="-s -w -X github.com/risk-sentinel/sparc-horizon/internal/version.Version=${VERSION} -X github.com/risk-sentinel/sparc-horizon/internal/version.Commit=${COMMIT}" \
+      -ldflags="-s -w -X ${pkg}.Version=${VERSION} -X ${pkg}.Commit=${COMMIT}" \
       -o /out/horizon ./cmd/mockserver
 # The served tree, read-only for every user whatever modes the context carries.
 COPY fixtures/ /out/srv/fixtures/
@@ -73,13 +74,14 @@ RUN go mod download
 COPY cmd/ cmd/
 COPY internal/ internal/
 RUN set -eu; \
+    pkg=github.com/risk-sentinel/sparc-horizon/internal/version; \
     for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do \
       os="${target%/*}"; arch="${target#*/}"; ext=""; \
       if [ "${os}" = "windows" ]; then ext=".exe"; fi; \
       for cmd in sparcpull treereport; do \
         CGO_ENABLED=0 GOOS="${os}" GOARCH="${arch}" GOFIPS140="${GOFIPS140}" \
           go build -trimpath \
-            -ldflags="-s -w -X github.com/risk-sentinel/sparc-horizon/internal/version.Version=${VERSION} -X github.com/risk-sentinel/sparc-horizon/internal/version.Commit=${COMMIT}" \
+            -ldflags="-s -w -X ${pkg}.Version=${VERSION} -X ${pkg}.Commit=${COMMIT}" \
             -o "/out/${cmd}-${os}-${arch}${ext}" "./cmd/${cmd}"; \
       done; \
     done

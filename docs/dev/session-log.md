@@ -54,7 +54,9 @@ that updates out of band goes stale unnoticed, which is the failure this file ex
 
 **Found doing it:**
 - **The secret-scan emit still masks a failed emit.** dev-sec-ops-baseline's reusable `secret-scan-hdf.yml` keeps `continue-on-error` on its credential step (checked at v0.12.1, `fbf9f662`). Not filed yet; a draft is with the owner.
-- **SonarCloud has 41 open findings on `main`, all in `demo/`**, one BLOCKER and five HIGH, and one UI-only "Won't fix" (`go:S5332` on the AWS namespace URI) that `issue_rules.md` would rather see in code. Both are in the audit for the owner; excluding `demo/**` would be a suppression.
+- **SonarCloud had 41 open findings on `main`, all in `demo/`**, one BLOCKER and five HIGH. Owner decision: exclude `demo/**` from analysis, recorded in the audit as a suppression.
+- **Owner decision on SonarCloud dispositions:** made in the UI with a reason, never `// NOSONAR`. `issue_rules.md` said to prefer in-code suppression in general, which read as the opposite for Sonar; it now names the exception. The UI-only "Won't fix" on `go:S5332` (the AWS namespace URI) is therefore correct, and the audit is its in-repository record.
+- **`docs/dev/govulncheck-to-hdf.md` reached `main` by mistake** in #173 (staged with `git add docs/dev`). Removed here; #174 holds its content.
 - **Four scanner classes have no planted canary:** gosec, CodeQL, container Trivy, hadolint. That is what stands between S1 and its "shown failing on a known-dirty input" exit criterion.
 
 **Next:** the canaries above, or #165.

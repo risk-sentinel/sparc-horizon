@@ -24,7 +24,7 @@ Measured on `main` at `cfe9c68`, 2026-12-04.
 | Secrets (evidence) | dev-sec-ops-baseline `secret-scan-hdf.yml` v0.12.1 | 0 | n/a (records the run) | A clean run still emits a one-control HDF; on `main` `cfe9c68` it validated and uploaded |
 | SAST (Go) | golangci-lint 2.15.0 with gosec | 0: no `//nolint`, no `#nosec`, `gosec.excludes: []`. Two lint-wide presets (`comments`, `std-error-handling`) and `errcheck` off in `_test.go` | any issue | CI asserts gosec is enabled. On real code it has fired G304, G306, G404 and G705, each fixed rather than suppressed (`session-log.md`). **No planted canary** |
 | SAST (web) | ESLint, `tsc --strict` | 0: no `eslint-disable`, no `@ts-ignore` / `@ts-expect-error` / `@ts-nocheck` | any error | Floors on files compiled and linted (`web.yml`); each gate shown failing on a planted defect in #122 |
-| Static analysis (service) | SonarCloud, automatic analysis | 1 "Won't fix" (below); `sonar.exclusions=tests/**`, `sonar.cpd.exclusions=demo/**` | quality gate on new code | Project resolves, and Go `ncloc` (12,759) equals the tree's count (S1-4). Reports 41 open findings (below), so it is evidently awake |
+| Static analysis (service) | SonarCloud, automatic analysis | 1 "Won't fix" and `demo/**` excluded (below); `tests/**` excluded for the canaries | quality gate on new code | Project resolves, and Go `ncloc` (12,759) equals the tree's count (S1-4). It reported 41 real findings in `demo/` before the exclusion, so it is evidently awake |
 | Code scanning | CodeQL default setup: `actions`, `go`, `javascript-typescript`, `ruby` | 0 open, 0 dismissed | default rule set | Language list read from the forge (S1-3). **No planted canary** |
 | Dependency (Go) | govulncheck v1.10.0 | none possible (no ignore mechanism) | any symbol-level finding | **Every run:** `govulncheck (canary)` requires the reachable GO-2022-1059 in `tests/govulncheck-fixture/` |
 | Dependency (forge) | Dependabot alerts | 0 open, 0 dismissed | n/a | n/a: a transitive advisory gets no alert, which is why govulncheck runs |
@@ -34,8 +34,9 @@ Measured on `main` at `cfe9c68`, 2026-12-04.
 | Dockerfile | hadolint v2.14.0 | 0 inline ignores, no `.hadolint.yaml` | any finding | **No planted canary** |
 | Workflows | actionlint 1.7.12 with shellcheck 0.12.0 | 0 `shellcheck disable` | any finding | **Every run:** the SC2012 canary in `tests/actionlint-fixture/` must be reported |
 
-**Net state:** one suppression is in force in the whole repository, and it is a SonarCloud "Won't fix" on a namespace
-URI. The only other exclusion is the secrets canary's own path. Every allow-list and baseline is empty.
+**Net state:** two suppressions are in force in the whole repository, both in SonarCloud: a "Won't fix" on a
+namespace URI, and the throwaway demos excluded from analysis. The other exclusions keep the planted canaries out of
+the way of the scanners they do not test. Every allow-list and baseline is empty.
 
 ## Image scan, 2026-12-04
 
@@ -59,17 +60,15 @@ pipeline as a dry run, with the pinned Trivy, on both architectures.
   URI that AWS emits verbatim. It is an identifier, never dereferenced, and changing it to `https` would break the
   pass-through `docs/03-data-model.md` requires. The comment above the line says so. The rule is right to ask, and
   the answer is that this is a URI, not a URL.
-  - **Gap:** `issue_rules.md` prefers an in-code suppression to a dashboard click, because the click is lost if the
-    project is re-created. The rationale is in code; the suppression is not. This entry is the in-repository record
-    until the owner decides whether to move it to `// NOSONAR` on that line.
-- **Open: 41 findings, all in `demo/`** (38 `demo/hud.html`, 2 `demo/full-plan.html`, 1 `demo/planner.html`). All
-  code smells: nested ternaries, cognitive complexity, single-statement loops, `| 0` truncation. One is rated BLOCKER
-  (`javascript:S3516`, a function that always returns the same value) and five HIGH. The demos are throwaway
-  prototypes that P3's HUD replaces, and their packed style is deliberate (`CLAUDE.md`). They are reported here, not
-  suppressed. Excluding `demo/**` from analysis would itself be a suppression under `issue_rules.md`, so it waits
-  for the owner.
-- **Exclusions:** `tests/**`, so the planted canaries are never "fixed" by someone clearing a finding (#42).
-  `demo/**` from copy-paste detection only, because `Duplicated copies agree` *requires* the demo duplication.
+  - SonarCloud dispositions are made in the UI with a reason, never with `// NOSONAR` (`issue_rules.md`, "How to
+    record one"). This entry is the in-repository record, so the decision survives a re-created project.
+- **Suppression: `demo/**` excluded from analysis** (owner, 2026-12-04). Before the exclusion it carried 41 open
+  findings, all code smells (38 `demo/hud.html`, 2 `demo/full-plan.html`, 1 `demo/planner.html`): nested ternaries,
+  cognitive complexity, single-statement loops, `| 0` truncation. One was rated BLOCKER (`javascript:S3516`, a
+  function that always returns the same value) and five HIGH. The demos are throwaway prototypes that P3's HUD
+  replaces, and their packed style is deliberate (`CLAUDE.md`). **Review:** lift the exclusion if a demo is kept
+  past P3, and retire it when `demo/` is deleted.
+- **Exclusion: `tests/**`**, so the planted canaries are never "fixed" by someone clearing a finding (#42).
 
 ### Secrets
 

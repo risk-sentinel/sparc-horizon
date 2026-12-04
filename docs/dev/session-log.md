@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-04 (#18, v0.1.0 release prep). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-04 (#18, Hub auth + release notes). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,17 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-04 — #18 (Docker Hub auth, release notes) — `feature/18_hub_auth_release_notes`
+
+**In flight:** nothing unpushed once the PR is open. **Then: delete and re-create `v0.1.0` on the merge commit.** The first `v0.1.0` (on `a65368b`) stopped in `prepare`; nothing was built, pushed or released. A tag push runs the workflow file at the tagged commit, so the fix only takes effect on a new tag. Re-using the name is safe because nothing under it was published:
+`git tag -d v0.1.0 && git push origin :refs/tags/v0.1.0`, then `git tag -s v0.1.0 -m v0.1.0 && git push origin v0.1.0` from the merged `main`.
+
+**Why v0.1.0 failed:** `DOCKERHUB_TOKEN` and `DOCKERHUB_USERNAME` (org secrets) were replaced at 18:02–18:03Z, with the plan upgrade. Registry pulls kept working; the preflight's `POST /v2/users/login` returned no token. That legacy endpoint takes only a user's password or personal access token; Docker's `/v2/auth/token` also takes organization access tokens. Both Hub API logins (preflight, staging-tag cleanup) now use it, with the body built by `jq`. **Owner to confirm:** for an organization token, `DOCKERHUB_USERNAME` is the organization name, and the token's scope covers `sparc-horizon` (created 19:08Z), with delete for the staging-tag cleanup. sparc and container-build-sign call the same legacy endpoint with the same secrets, only in tag-cleanup steps, so their releases are unaffected: filed as sparc#1429 (X-22) and container-build-sign#420 (X-23).
+
+**Owner decisions, 2026-12-04:** curated release notes per release in `docs/releases/`, required by `prepare` and placed at the top of the release body; v0.1.0 ships with them. A wiki follows in its own PR (`wiki/` source and `publish-wiki.yml`, as `sparc` does), with Getting Started holding the quick starts.
 
 ---
 

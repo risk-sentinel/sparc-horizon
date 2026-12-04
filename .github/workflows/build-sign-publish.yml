@@ -310,6 +310,29 @@ jobs:
       - name: Validate the baseline and derive the ignore list
         run: go run ./cmd/baseline -file container-baseline.yml -trivyignore .trivyignore
 
+      # Before the real scan: a planted image (Alpine 3.14, apk-tools 2.12.5-r1)
+      # must report CVE-2021-36159 CRITICAL with this job's Trivy, flags and
+      # ignore list, so every release run proves its own gate can fail. The
+      # image is FROM scratch; nothing is pulled (#18).
+      - name: Build the Trivy canary image
+        run: tests/trivy-image-fixture/canary.sh build horizon-trivy-canary:verify
+
+      - name: Trivy canary scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: horizon-trivy-canary:verify
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          trivyignores: .trivyignore
+          format: json
+          output: trivy-canary-${{ matrix.slug }}.json
+          exit-code: '0'
+          timeout: 15m
+
+      - name: Trivy canary (proves the gate still detects)
+        run: tests/trivy-image-fixture/canary.sh check trivy-canary-${{ matrix.slug }}.json
+
       - name: Trivy scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

@@ -1,6 +1,6 @@
 # Scanner Findings Audit
 
-**Last reviewed:** 2026-12-04 (first audit, S1-14 in #18)
+**Last reviewed:** 2026-12-04 (first audit, S1-14 in #18; canaries for gosec, hadolint, container Trivy and CodeQL added the same day)
 **Cadence:** every release PR, and any PR that adds a suppression. See [Re-evaluation cadence](#re-evaluation-cadence).
 
 This is the one place that answers two questions for an assessor or a pen tester:
@@ -22,19 +22,20 @@ Measured on `main` at `cfe9c68`, 2026-12-04.
 |---|---|---|---|---|
 | Secrets (gate) | TruffleHog 3.100.1, verified only | 1 path: `tests/trufflehog-fixture/` in `.trufflehog-exclude-paths`, the planted canary itself | any verified secret | **Every run:** the fixture job requires the planted credential to be found |
 | Secrets (evidence) | dev-sec-ops-baseline `secret-scan-hdf.yml` v0.12.1 | 0 | n/a (records the run) | A clean run still emits a one-control HDF; on `main` `cfe9c68` it validated and uploaded |
-| SAST (Go) | golangci-lint 2.15.0 with gosec | 0: no `//nolint`, no `#nosec`, `gosec.excludes: []`. Two lint-wide presets (`comments`, `std-error-handling`) and `errcheck` off in `_test.go` | any issue | CI asserts gosec is enabled. On real code it has fired G304, G306, G404 and G705, each fixed rather than suppressed (`session-log.md`). **No planted canary** |
+| SAST (Go) | golangci-lint 2.15.0 with gosec | 0: no `//nolint`, no `#nosec`, `gosec.excludes: []`. Two lint-wide presets (`comments`, `std-error-handling`) and `errcheck` off in `_test.go` | any issue | **Every run:** the G306 planted in `tests/gosec-fixture/` must be reported under this repository's `.golangci.yml`. CI also asserts gosec is enabled, and on real code it has fired G304, G306, G404 and G705, each fixed rather than suppressed |
 | SAST (web) | ESLint, `tsc --strict` | 0: no `eslint-disable`, no `@ts-ignore` / `@ts-expect-error` / `@ts-nocheck` | any error | Floors on files compiled and linted (`web.yml`); each gate shown failing on a planted defect in #122 |
 | Static analysis (service) | SonarCloud, automatic analysis | 1 "Won't fix" and `demo/**` excluded (below); `tests/**` excluded for the canaries | quality gate on new code | Project resolves, and Go `ncloc` (12,759) equals the tree's count (S1-4). It reported 41 real findings in `demo/` before the exclusion, so it is evidently awake |
-| Code scanning | CodeQL default setup: `actions`, `go`, `javascript-typescript`, `ruby` | 0 open, 0 dismissed | default rule set | Language list read from the forge (S1-3). **No planted canary** |
+| Code scanning | CodeQL default setup: `actions`, `go`, `javascript-typescript`, `ruby` | 0 open, 0 dismissed | default rule set | **Every run:** `codeql-canary.yml` runs the CodeQL action over `tests/codeql-fixture/` with `upload: never` and requires `js/incomplete-sanitization`. Default setup's own runs are the required `Analyze (…)` checks |
 | Dependency (Go) | govulncheck v1.10.0 | none possible (no ignore mechanism) | any symbol-level finding | **Every run:** `govulncheck (canary)` requires the reachable GO-2022-1059 in `tests/govulncheck-fixture/` |
 | Dependency (forge) | Dependabot alerts | 0 open, 0 dismissed | n/a | n/a: a transitive advisory gets no alert, which is why govulncheck runs |
 | SBOM | Syft → CycloneDX, `sbom-source.yml` (ported) | n/a | component count > 0 | Asserted every run |
 | SCA | Grype v0.118.0 + Trivy v0.72.0 `fs`, `sca-scan.yml` (ported) | 0: `.security/sca-allowlist.yaml` is `cves: []` | CRITICAL | **Every run:** `sca-fixture.yml` requires a CRITICAL per planted package in `tests/sca-fixture/` |
-| Container | Trivy v0.72.0 image, `build-sign-publish.yml` | 0: `container-baseline.yml` is `findings: []` | CRITICAL + HIGH, and any secret | Asserts the scan inventoried the image (OS `redhat`, OS packages ≥ 1, Go modules ≥ 1). **No planted vulnerable image** |
-| Dockerfile | hadolint v2.14.0 | 0 inline ignores, no `.hadolint.yaml` | any finding | **No planted canary** |
+| Container | Trivy v0.72.0 image, `build-sign-publish.yml` | 0: `container-baseline.yml` is `findings: []` | CRITICAL + HIGH, and any secret | **Every run:** a planted image from `tests/trivy-image-fixture/` (Alpine 3.14, apk-tools 2.12.5-r1) must report CVE-2021-36159 CRITICAL, on every PR (`Build and smoke the image`) and in each release `Verify` job with that job's ignore list. The real scan must also inventory the image (OS `redhat`, OS packages ≥ 1, Go modules ≥ 1) |
+| Dockerfile | hadolint v2.14.0 | 0 inline ignores, no `.hadolint.yaml` | any finding | **Every run:** the DL3007 planted in `tests/hadolint-fixture/canary.Dockerfile` must be reported |
 | Workflows | actionlint 1.7.12 with shellcheck 0.12.0 | 0 `shellcheck disable` | any finding | **Every run:** the SC2012 canary in `tests/actionlint-fixture/` must be reported |
 
-**Net state:** two suppressions are in force in the whole repository, both in SonarCloud: a "Won't fix" on a
+**Net state:** every scanner that gates a merge or a release has a planted canary. SonarCloud is proven by its line
+count and the real findings it reported, and the SBOM by its component count. Two suppressions are in force in the whole repository, both in SonarCloud: a "Won't fix" on a
 namespace URI, and the throwaway demos excluded from analysis. The other exclusions keep the planted canaries out of
 the way of the scanners they do not test. Every allow-list and baseline is empty.
 
@@ -69,6 +70,11 @@ pipeline as a dry run, with the pinned Trivy, on both architectures.
   replaces, and their packed style is deliberate (`CLAUDE.md`). **Review:** lift the exclusion if a demo is kept
   past P3, and retire it when `demo/` is deleted.
 - **Exclusion: `tests/**`**, so the planted canaries are never "fixed" by someone clearing a finding (#42).
+- **Correction, 2026-12-04:** none of these settings applied until #18's canary PR. They sat in
+  `sonar-project.properties`, which automatic analysis ignores; it reads `.sonarcloud.properties`. The evidence:
+  `main`'s analysis counted 28 lines of Ruby, which exist only in `tests/sparc-namespace-rule/`, and the canary
+  `tests/hadolint-fixture/canary.Dockerfile` failed the PR's quality gate. S1-4's line-count match was therefore
+  measured with `_test.go` files counted as source, and is re-measured once `main` is analysed with the renamed file.
 
 ### Secrets
 
@@ -85,19 +91,27 @@ pipeline as a dry run, with the pinned Trivy, on both architectures.
 - Entries are never deleted: a finding that stops appearing is flipped to `remediated`, which suppresses nothing, so
   a regression fails again.
 
-### Classes with no planted canary
+### Canaries
 
-Four scanners are trusted on weaker evidence than a planted input that must fail on every run:
+Every gating scanner now has a planted input it must report on every run (#18, 2026-12-04). SonarCloud and the SBOM
+are the two classes proven another way: a line count equal to the tree's and real findings reported, and a
+component count above zero. Each fixture lives under `tests/`, is excluded from SonarCloud, and is stored so the scanners it does not
+test never see it:
 
-| Scanner | What stands in for a canary today | What a canary would take |
+| Fixture | Scanner it proves | Kept from the others by |
 |---|---|---|
-| gosec | It is asserted enabled, and has fired on real code four times | A `tests/` package with a known G-rule hit, linted on its own and required to fail |
-| CodeQL | The forge's configured language list | Default setup cannot be pointed at a fixture; it would need an advanced-setup workflow |
-| Container Trivy | The inventory assertion: an image Trivy cannot read fails | A known-vulnerable image scanned with the same flags, requiring a CRITICAL |
-| hadolint | None | A planted Dockerfile under `tests/` with a known DL rule, required to fail |
+| `tests/trufflehog-fixture/` | TruffleHog | `.trufflehog-exclude-paths` |
+| `tests/actionlint-fixture/` | actionlint's shellcheck | Not under `.github/workflows/` |
+| `tests/govulncheck-fixture/` | govulncheck | `canary.mod`, not `go.mod`; assembled at run time |
+| `tests/sca-fixture/` | Grype and Trivy `fs` through the SCA gate | Fed in as a planted SBOM, not cataloged from the tree |
+| `tests/gosec-fixture/` | gosec | `testdata/`, which `./...` skips; `go.mod` written at run time |
+| `tests/hadolint-fixture/` | hadolint | `canary.Dockerfile`, which nothing builds |
+| `tests/trivy-image-fixture/` | Trivy against an image | `apk-installed`, not `lib/apk/db/installed`; assembled at run time |
+| `tests/codeql-fixture/` | CodeQL engine and query pack | `.txt`, so default setup never extracts it; never uploaded |
 
-The S1 exit criterion asks for every class to have been shown failing on a known-dirty input. These four are the
-remaining gap.
+Measured when the last four were added: `trivy fs` and `grype dir:` over `tests/` report 0 packages and 0 matches.
+
+**Removing a canary**, or the assertion that reads it, needs a replacement recorded here in the same PR.
 
 ## Re-evaluation cadence
 
@@ -117,6 +131,6 @@ maintainer may remove one, or retire a baseline entry as `remediated`.
 
 - `docs/dev/issue_rules.md`: "Suppressing scanner findings", "Security pipeline requirements"
 - `container-baseline.yml`, `.security/sca-allowlist.yaml`, `.trufflehog-exclude-paths`, `.golangci.yml`,
-  `sonar-project.properties`
+  `.sonarcloud.properties`
 - `docs/compliance/nist-sp800-53-rev5-mapping.md`: RA-5 and SI-2 are evidenced by this pipeline
 - `docs/compliance/threat-model.md`: TM-7, a stalled pipeline as a silent denial of evidence

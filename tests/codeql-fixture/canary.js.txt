@@ -1,0 +1,8 @@
+// Planted CodeQL defect: js/incomplete-sanitization. String.prototype.replace
+// with a string pattern replaces only the FIRST quote. Never served, never
+// bundled; codeql-canary.yml copies it to a .js file at run time. See README.md.
+function escapeQuotes(s) {
+  return s.replace("'", "\\'");
+}
+
+module.exports = { escapeQuotes };

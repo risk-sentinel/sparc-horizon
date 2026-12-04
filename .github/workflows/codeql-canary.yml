@@ -1,0 +1,94 @@
+name: CodeQL canary
+
+# Proves CodeQL still DETECTS, which the repository's CodeQL setup cannot show.
+#
+# Code scanning here is GitHub's default setup (S1-3): no workflow file, no
+# paths to point at a fixture, and Horizon's code has never produced an alert,
+# so a clean analysis and a blind one look identical. This workflow runs the
+# CodeQL action over a planted defect ONLY, with the default query suite, and
+# fails unless the SARIF reports it (#18).
+#
+#   tests/codeql-fixture/canary.js.txt   js/incomplete-sanitization, stored as
+#                                        .txt so default setup never extracts it
+#
+# upload: never is load-bearing. The canary's alert must not reach the
+# repository's code scanning results, where it would sit open on main, and an
+# upload from an advanced configuration would collide with default setup.
+#
+# What this does NOT prove: that default setup is still analysing the
+# repository. That is `Analyze (go)` and `Analyze (javascript-typescript)`,
+# both required checks.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '41 8 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CANARY_RULE: js/incomplete-sanitization
+
+jobs:
+  canary:
+    name: CodeQL canary (proves CodeQL still detects)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read   # codeql-action reads the run's workflow to describe it
+    steps:
+      # The repository goes in a subdirectory so the canary source can sit
+      # beside it, alone. source-root must be inside the workspace, and must
+      # NOT be a dot-directory: the JavaScript extractor skips hidden paths,
+      # and the first run of this workflow extracted nothing from
+      # .codeql-canary-src/ for exactly that reason.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          persist-credentials: false
+
+      - name: Assemble the canary source
+        run: |
+          set -euo pipefail
+          mkdir -p codeql-canary-src
+          cp repo/tests/codeql-fixture/canary.js.txt codeql-canary-src/canary.js
+
+      - name: Initialise CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          source-root: codeql-canary-src
+
+      - name: Analyse (no upload)
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: codeql-canary
+          upload: never
+          output: ${{ runner.temp }}/codeql-canary-sarif
+
+      - name: Require the planted alert
+        env:
+          SARIF_DIR: ${{ runner.temp }}/codeql-canary-sarif
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=("${SARIF_DIR}"/*.sarif)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::CodeQL wrote no SARIF. The canary proves nothing."
+            exit 1
+          fi
+          # CodeQL lists its query rules under tool.extensions, not tool.driver.
+          rules="$(jq -s '[.[].runs[].tool | (.driver.rules // []), (.extensions[]?.rules // []) | .[]] | length' "${files[@]}")"
+          files_seen="$(jq -s '[.[].runs[].artifacts[]?.location.uri] | unique | length' "${files[@]}")"
+          hits="$(jq -s --arg r "${CANARY_RULE}" '[.[].runs[].results[]? | select(.ruleId == $r)] | length' "${files[@]}")"
+          echo "CodeQL canary: ${rules} rules in the suite, ${files_seen} file(s) in the SARIF, ${CANARY_RULE} reported ${hits} time(s)"
+          if [ "${hits}" -lt 1 ]; then
+            echo "::error::CodeQL did not report the planted ${CANARY_RULE} in tests/codeql-fixture/. Code scanning cannot be trusted."
+            exit 1
+          fi
+          echo "PASS — CodeQL detects the planted ${CANARY_RULE}."

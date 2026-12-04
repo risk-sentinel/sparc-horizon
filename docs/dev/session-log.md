@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-04 (#18). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-04 (#18, canaries). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,25 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-04 — #18 (scanner canaries) — `feature/18_scanner_canaries`
+
+**In flight:** nothing unpushed once the PR is open. Owner: review and merge. **`CodeQL canary` is a new check, not yet required**; add it to the ruleset once it reports on `main` (S1-13 pattern). The other three canaries are steps in jobs already required.
+
+**Owner decision, 2026-12-04:** CodeQL is proven by a side-run with `upload: never` over a planted fixture, falling back to an API assertion on default setup's analyses if `codeql-action` refuses to run beside default setup. Whether it does is measured by this PR's first run.
+
+**Measured before writing:** each plant tripped its scanner in the scratchpad, and each new CI step was run both ways (gosec: plant reported → pass, plant fixed → fail; hadolint: canary → pass, the real `Dockerfile` → fail; Trivy: planted image → pass, the real image's report → fail). `trivy fs` and `grype dir:` over `tests/` find 0 packages, so the fixtures cannot reach the SCA gate.
+
+**Post-#175, open:** `SonarQube HDF emit` and `Secret scan HDF emit` failed on `257d40b`, twice, on **Docker Hub's pull limit** for the account both jobs authenticate with ("Docker Personal"), pulling `sparc-ci-runner` and `sparc-auditor`. Not TM-7: the Sonar job never reached the credential step. Both passed on re-run the same day. **Resolved, owner, 2026-12-04:** the Docker Hub plan was upgraded, so the required checks that pull `sparc-ci-runner` no longer share a Personal-tier pull limit.
+
+**Found by this PR's first run (all red, all fixed here):**
+- **GitHub runs `run:` steps as `bash -e`.** `set -uo pipefail` does not turn `-e` off, so capturing an expected non-zero exit with `out=$(…); rc=$?` kills the step first. Both the gosec and hadolint canaries failed that way; the local two-way tests had run the extracted scripts without `-e`. Fixed with `|| rc=$?`, and re-tested under `bash -e`.
+- **The CodeQL side-run is accepted beside default setup** (`upload: never`), answering the open question. But it extracted nothing from `.codeql-canary-src/`: the JavaScript extractor skips dot-directories. The repo is now checked out into `repo/` and the canary sits in `codeql-canary-src/`. The rule count read `tool.driver.rules`; CodeQL lists rules under `tool.extensions`.
+- **SonarCloud never read `sonar-project.properties`.** Automatic analysis reads `.sonarcloud.properties` only, so `tests/**`, `demo/**` and the test inclusions never applied. #175's demo exclusion did nothing, and #42 was closed on a false premise (reopened; this PR closes it). Renamed. S1-4's line-count match counted `_test.go` as source; re-measure after merge.
+
+**Rejected:** a new required job per canary. A step in the job that already runs the scanner fails a check that is already required, needs no ruleset change, and cannot be skipped independently of the scan it vouches for.
 
 ---
 

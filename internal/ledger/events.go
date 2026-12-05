@@ -27,8 +27,9 @@ type Received struct {
 	Path string `json:"path"`
 	// Kind is the SPARC document kind (ssp, sap, sar, poam, mapping).
 	Kind string `json:"kind"`
-	// SPARCID is the key SPARC serves the document under.
-	SPARCID string `json:"sparc-id"`
+	// SPARCID is the key SPARC serves the document under; empty for a
+	// document `horizon ingest` read from a folder.
+	SPARCID string `json:"sparc-id,omitempty"`
 	// UUID is the document-level OSCAL uuid, which changes per revision.
 	UUID string `json:"uuid,omitempty"`
 	// URI is the export URL the bytes came from, without credentials.

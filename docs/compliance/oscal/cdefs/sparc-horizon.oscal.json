@@ -4,7 +4,7 @@
     "metadata": {
       "title": "SPARC Horizon",
       "last-modified": "2026-12-05T00:00:00Z",
-      "version": "0.3.11",
+      "version": "0.3.12",
       "oscal-version": "1.2.3",
       "roles": [
         {
@@ -877,7 +877,7 @@
             ]
           }
         ],
-        "remarks": "Configuration: sparcpull -ledger <file>; the file is created owner-only. The ledger runs with no anchor configured, and TM-4 stays open until a head has been anchored through SPARC (risk-sentinel/sparc#1435) and read back. Replay of history needs SPARC to keep each export revision's bytes (risk-sentinel/sparc#1434)."
+        "remarks": "Configuration: sparcpull -ledger <file> or horizon ingest -ledger <file> -dir <folder> (HORIZON_LEDGER_DSN); the file is created owner-only. horizon serve and rebuild read it, and refuse a document whose bytes do not match the recorded digest. The ledger runs with no anchor configured, and TM-4 stays open until a head has been anchored through SPARC (risk-sentinel/sparc#1435) and read back. Replay of history needs SPARC to keep each export revision's bytes (risk-sentinel/sparc#1434)."
       },
       {
         "uuid": "ec79208a-0e55-581f-8aba-b9e1936ec485",
@@ -1037,7 +1037,7 @@
             "rel": "reference"
           }
         ],
-        "remarks": "Operating in the prototype through cmd/mockserver, which computes every response live; cmd/horizon carries it when it exists. The ledger is the Append-only hash-chained ledger component's, built in part (P2-3). Materialisation is built (internal/materialise, P2-4a) and is served by horizon serve in P2-4b.",
+        "remarks": "Operating in the prototype through cmd/mockserver, which computes every response live; cmd/horizon carries it when it exists. The ledger is the Append-only hash-chained ledger component's, built in part (P2-3). Materialisation is built (internal/materialise, P2-4a) and served by horizon serve over the ledger (P2-4b), audited by the Recompute audit (ledger) check.",
         "control-implementations": [
           {
             "uuid": "d4366646-ee26-5ba9-80ea-3e00eab4ed48",

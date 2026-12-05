@@ -392,9 +392,10 @@ else, byte for byte. This is the acceptance claim in
 [`docs/09-acceptance.md`](../09-acceptance.md); a change that cannot pass it is
 a change to the claim, not to the code.
 
-It runs in `go test` (`cmd/mockserver`, `TestEveryAnswerRecomputesFromTheExports`)
-and, since #19 (P2-2), as two required checks against the image that ships,
-`Recompute audit (fixtures)` and `Recompute audit (NIST)`. Against a running
+It runs in `go test` (`internal/mock`, `TestEveryAnswerRecomputesFromTheExports`)
+and, since #19 (P2-2), as required checks against the image that ships:
+`Recompute audit (fixtures)` and `Recompute audit (NIST)` over the mock, and, since
+P2-4, `Recompute audit (ledger)` over `horizon serve` on a ledger the image ingested. Against a running
 server:
 
 ```bash

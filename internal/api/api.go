@@ -14,12 +14,14 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"regexp"
 	"strings"
 	"time"
 
+	"github.com/risk-sentinel/sparc-horizon/internal/ledger"
 	"github.com/risk-sentinel/sparc-horizon/internal/tree"
 	"github.com/risk-sentinel/sparc-horizon/internal/view"
 )
@@ -78,7 +80,17 @@ type Server struct {
 	Demo fs.FS
 	// NotImplemented begins the 501 detail for a write endpoint.
 	NotImplemented string
+	// Head, when set, is the ledger head the answers were computed at. Every
+	// /v1/ response carries it in LedgerHeadHeader, and an export carries it
+	// as `ledger`, so an auditor knows which ledger state an answer came from
+	// and can compare it with the anchored one (TM-4). The mock has no ledger
+	// and leaves it nil.
+	Head func() (ledger.Head, bool)
 }
+
+// LedgerHeadHeader carries the ledger head on every /v1/ response from a
+// server with a ledger: `id=<ledger id>; seq=<n>; hash=<hex sha-256>`.
+const LedgerHeadHeader = "X-Horizon-Ledger-Head"
 
 // Handler is the router. It is separate from any main so the refusal rule can
 // be tested through it rather than by calling handlers directly: the rule is
@@ -107,7 +119,23 @@ func (s *Server) Handler() http.Handler {
 		// more specific than the other in one dimension.
 		mux.Handle("/", Files(s.Static, CSPHUD))
 	}
-	return SecureHeaders(mux)
+	return SecureHeaders(s.stateHead(mux))
+}
+
+// stateHead sets LedgerHeadHeader on every /v1/ response when there is a
+// ledger.
+func (s *Server) stateHead(next http.Handler) http.Handler {
+	if s.Head == nil {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/v1/") {
+			if h, ok := s.Head(); ok {
+				w.Header().Set(LedgerHeadHeader, fmt.Sprintf("id=%s; seq=%d; hash=%s", h.ID, h.Seq, h.Hash))
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // SecureHeaders sets the API's policy on every response; Files replaces it
@@ -281,6 +309,15 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e, found := s.Source.Export(p.PartyUUID, r.PathValue("boundary"))
+	if found && s.Head != nil {
+		if h, ok := s.Head(); ok {
+			send(w, struct {
+				view.Export
+				Ledger ledger.Head `json:"ledger"`
+			}{e, h}, true)
+			return
+		}
+	}
 	send(w, e, found)
 }
 

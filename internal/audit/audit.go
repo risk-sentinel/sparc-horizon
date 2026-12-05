@@ -41,6 +41,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -88,6 +90,12 @@ type Report struct {
 	Cells      int
 	Chains     int
 	Compared   int
+	// Heads is the distinct ledger heads the exports stated, `id seq hash`,
+	// for a server with a ledger (#19, P2-4). The head is provenance, not a
+	// projection, so it is checked for shape and set aside before an export
+	// is compared, never recomputed. More than one means the ledger moved
+	// during the run.
+	Heads      []string
 	Mismatches []Mismatch
 }
 
@@ -288,6 +296,12 @@ func localOf(n *tree.Node) expected { return local(n, n != nil) }
 func (a *auditor) compare(ctx context.Context, persona, path string, want expected) {
 	a.report.Compared++
 	code, body, err := a.get(ctx, persona, path)
+	if err == nil && code == http.StatusOK && strings.HasPrefix(path, exportPath) {
+		if body, err = a.setHeadAside(body); err != nil {
+			a.mismatch(persona, path, err.Error())
+			return
+		}
+	}
 	switch {
 	case err != nil:
 		a.mismatch(persona, path, err.Error())
@@ -299,6 +313,48 @@ func (a *auditor) compare(ctx context.Context, persona, path string, want expect
 		a.mismatch(persona, path, "served "+clip(body)+"; the exports recompute "+clip(want.body))
 	}
 }
+
+// setHeadAside takes an export's `ledger` member out of body, after checking
+// it is a well-formed head, and records it. The rest must be exactly an
+// export, re-encoded as the server encodes one, so anything else the server
+// added still fails the comparison.
+func (a *auditor) setHeadAside(body []byte) ([]byte, error) {
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(body, &members); err != nil {
+		return body, nil // not JSON: the comparison reports it
+	}
+	raw, ok := members["ledger"]
+	if !ok {
+		return body, nil
+	}
+	var h struct {
+		ID   string `json:"ledger-id"`
+		Seq  int64  `json:"seq"`
+		Hash string `json:"hash"`
+	}
+	if err := json.Unmarshal(raw, &h); err != nil || h.ID == "" || h.Seq < 0 || !hexHash.MatchString(h.Hash) {
+		return nil, fmt.Errorf("the export's ledger head is malformed: %s", clip(raw))
+	}
+	head := fmt.Sprintf("%s %d %s", h.ID, h.Seq, h.Hash)
+	if !slices.Contains(a.report.Heads, head) {
+		a.report.Heads = append(a.report.Heads, head)
+	}
+	delete(members, "ledger")
+	for k := range members {
+		if k != "boundary" && k != "documents" {
+			return body, nil // an unexpected member: the comparison reports it
+		}
+	}
+	var e view.Export
+	if err := json.Unmarshal(body, &e); err != nil {
+		return body, nil
+	}
+	var buf bytes.Buffer
+	_ = json.NewEncoder(&buf).Encode(e)
+	return buf.Bytes(), nil
+}
+
+var hexHash = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 func (a *auditor) mismatch(persona, path, detail string) {
 	a.report.Mismatches = append(a.report.Mismatches, Mismatch{Persona: persona, Path: path, Detail: detail})

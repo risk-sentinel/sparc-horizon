@@ -48,16 +48,16 @@ go run ./cmd/mockserver -static web/dist -demo demo
 Either way it logs the three personas and listens on port 8080:
 
 ```text
-mockserver: serving /srv/horizon/web at /
-mockserver: serving /srv/horizon/demo at /demo/
-mockserver: 3 personas, default horizon 2026-10-15, serving /srv/horizon/fixtures on http://0.0.0.0:8080
+horizon mock: serving /srv/horizon/web at /
+horizon mock: serving /srv/horizon/demo at /demo/
+horizon mock: 3 personas, default horizon 2026-10-15, serving /srv/horizon/fixtures on http://0.0.0.0:8080
   X-Horizon-Persona: ao-ods                             Office of Digital Services Authorizing Official
   X-Horizon-Persona: so-ods-portal                      Public Portal System Owner
   X-Horizon-Persona: iso-bgm-grants                     Grants Platform Information System Security Officer
 ```
 
-(From source, the paths are `web/dist`, `demo` and `fixtures`, the horizon is today, and it
-listens on `127.0.0.1:8080`.)
+(From source, each line starts `mockserver:`, the paths are `web/dist`, `demo` and `fixtures`,
+the horizon is today, and it listens on `127.0.0.1:8080`.)
 
 Check it: `curl -s http://localhost:8080/healthz` returns `{"status":"ok"}`, and
 <http://localhost:8080/> opens the HUD. A published, signed image will be available after the
@@ -260,7 +260,7 @@ point the server at it:
 
 ```bash
 docker run --rm -p 8080:8080 -v "$PWD/my-oscal:/data:ro" sparc-horizon:dev \
-  -addr 0.0.0.0:8080 -dir /data -static /srv/horizon/web -demo /srv/horizon/demo
+  mock -addr 0.0.0.0:8080 -dir /data -static /srv/horizon/web -demo /srv/horizon/demo
 # or from source: go run ./cmd/mockserver -dir my-oscal -static web/dist -demo demo
 ```
 
@@ -286,18 +286,18 @@ NIST's published example set is in the repository, so you can try this now:
 
 ```bash
 docker run --rm -p 8080:8080 -v "$PWD/internal/oscal/testdata/nist:/data:ro" sparc-horizon:dev \
-  -addr 0.0.0.0:8080 -dir /data -static /srv/horizon/web -demo /srv/horizon/demo \
+  mock -addr 0.0.0.0:8080 -dir /data -static /srv/horizon/web -demo /srv/horizon/demo \
   -role-alias owner=system-owner -horizon 2023-06-15
 ```
 
 ```text
-mockserver: 1 SSP, 1 assessment plan, 1 assessment results, 1 POA&M, 1 component definition; 1 boundaries, 1 assessed control-component pairs, 1 other JSON files ignored, 9 problems
+horizon mock: 1 SSP, 1 assessment plan, 1 assessment results, 1 POA&M, 1 component definition; 1 boundaries, 1 assessed control-component pairs, 1 other JSON files ignored, 9 problems
   problem: ifa_assessment-results.json: its assessment plan ifa_assessment-plan.json imports "../../ssp/xml/ifa_ssp.xml", which is not a loaded SSP
   problem: ifa_assessment-results.json: placed in ifa_ssp-example.json by the components its observations name
   ...
   problem: 8101e04d-8305-4e73-bb95-6b59f645b143: tree: implicit-federation: organization 3a675986-b4ff-4030-b178-e953c2e55d64 names no federation; placed under "Local federation"
   ...
-mockserver: 1 personas, default horizon 2023-06-15, serving /data on http://0.0.0.0:8080
+horizon mock: 1 personas, default horizon 2023-06-15, serving /data on http://0.0.0.0:8080
   X-Horizon-Persona: so-owen-stilskin                   Owen Stilskin
 ```
 
@@ -413,6 +413,31 @@ link   -                    ifa_plan-of-action-and-milestones.json  placed in if
 | Exit 0 | Nothing is wrong. `implicit-federation` is listed but does not count: a lone organization placed under the local federation is normal outside the SPARC estate |
 | Exit 1 | Something did not read or join |
 | Exit 2 | A usage error, or a folder with no SSP to build a tree from |
+
+## 9. Serve from a ledger
+
+`horizon serve` answers the same API from the ledger rather than from a folder read at startup.
+It answers each horizon bucket (today, +7, +14, +30 and each decision date) from a stored copy, and
+recomputes only what a document change reaches (#19, P2-4). Record a folder first, then serve it:
+
+```bash
+go run ./cmd/horizon ingest -ledger state/ledger.db -dir fixtures
+go run ./cmd/horizon serve  -ledger state/ledger.db -cache state/cache.db -dir fixtures \
+  -static web/dist -demo demo
+```
+
+A folder `sparcpull -ledger` filled needs no `ingest`: `sparcpull` already recorded it.
+
+| Behaviour | Why |
+|---|---|
+| `ingest` prints each document it records, then counts: `29 read, 29 recorded, …` and the ledger's head. A second run over an unchanged folder records nothing | The ledger records a document only when its bytes change. Catalogs, profiles and the API goldens are counted as "not OSCAL the engine reads" and skipped |
+| Editing an SSP's roles and running `ingest` again records a `grant-changed` entry for each grant removed and added | Grant changes are attributed against what the ledger last recorded, so they are caught even though the earlier file was overwritten. A party whose `external-ids` changed is not detected here; `sparcpull` does detect it |
+| `serve` refuses to start on any address that is not loopback, and refuses with `HORIZON_OIDC_ISSUER` set | No one signs in yet (#191). The persona header picks the caller, and that is safe only on your own machine |
+| Every `/v1/` response carries `X-Horizon-Ledger-Head`, and an export carries `ledger` | It says which ledger state the answer came from |
+| A file in `-dir` edited without `ingest` stops `serve` from starting, naming the file. While `serve` runs, it keeps serving the last state that verified, and logs why | It serves only bytes whose digest the ledger recorded |
+| Running `ingest` while `serve` runs: within `-poll` (30s), the head on responses moves, and the log says `ledger moved to entry N` | `serve` follows the ledger. Answers whose inputs did not change are still served from the cache |
+| `horizon rebuild` with the same flags recomputes every stored answer | The cache is disposable. Deleting it and running `rebuild` gives the same answers, which the tests check |
+| The recompute audit passes against `serve` (`go run ./cmd/recomputeaudit -url http://127.0.0.1:8080`), and reports the head every export stated | Stored answers must equal live ones byte for byte. CI runs this as `Recompute audit (ledger)` |
 
 ## Reporting what you find
 

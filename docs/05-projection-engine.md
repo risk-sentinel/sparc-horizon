@@ -119,4 +119,5 @@ and returns a URI (risk-sentinel/sparc#1435). Horizon holds no cloud storage cre
 - When the day turns, the buckets move with it, and the new ones are computed on first use or by the next warm.
 - Arbitrary slider values, cells, chains and exports are computed on demand.
 - Stored answers live in a cache file of their own, never in the ledger's, and can be deleted at any time. `horizon rebuild` recomputes everything from the ledger.
+- `horizon serve` reads only what the ledger records. Each document is read from the folder and refused unless it hashes to the recorded digest. It checks the ledger every `-poll`, and when the head moves it verifies the chain, swaps the engine, and recomputes whatever the change reached. Every answer states the ledger head it came from.
 - What-if overlays reuse the same functions over a copy-on-write view of the ledger.

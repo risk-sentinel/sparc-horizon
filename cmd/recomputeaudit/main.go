@@ -63,6 +63,14 @@ func run(base, today string, timeout time.Duration, aliases view.RoleAliases) in
 	}
 	fmt.Printf("Audited %s from %s: %d personas, %d boundaries, %d documents, %d dates, %d nodes, %d cells, %d chains; %d answers compared.\n",
 		base, start.Format(view.DateLayout), r.Personas, r.Boundaries, r.Documents, r.Dates, r.Nodes, r.Cells, r.Chains, r.Compared)
+	switch len(r.Heads) {
+	case 0:
+		fmt.Println("No ledger head stated: a server without a ledger.")
+	case 1:
+		fmt.Printf("Every export stated ledger head %s.\n", r.Heads[0])
+	default:
+		fmt.Printf("The exports stated %d ledger heads: the ledger moved during the run.\n", len(r.Heads))
+	}
 	rc := 0
 	if empty := r.Empty(); len(empty) > 0 {
 		fmt.Printf("FAIL — compared nothing for: %s. An audit that read nothing proves nothing.\n", strings.Join(empty, ", "))

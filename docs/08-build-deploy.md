@@ -37,8 +37,9 @@ in rather than installed:
 - the content sets (`/usr/share/buildinfo/content-sets.json`): the two BaseOS repositories for the image's
   architecture, which scanners use to map the packages to Red Hat advisories. Without it Trivy fails with "unable to find CPE indices".
 
-The repository's `Dockerfile` builds this shape today (#108), with the builders and package versions pinned. Until
-`cmd/horizon` exists it builds `cmd/mockserver` instead, and copies in the fixture federation, the HUD built from
+The repository's `Dockerfile` builds this shape today (#108), with the builders and package versions pinned. It
+builds `cmd/horizon` (#19, P2-4), whose default command in the image is `horizon mock` over the fixtures, and copies
+in the fixture federation, the HUD built from
 `web/` (#122) and the static design demos, read-only for every user (`chmod -R u=rwX,go=rX` in the build stage)
 whatever modes the build context carries: `cmd/genfixtures` writes new files `0600`, which uid 1001 could not read
 (#117). The HUD's build stage is UBI 10's Node.js 22 minimal image, pinned by digest, installing from the lockfile with
@@ -196,8 +197,10 @@ findings"), and an entry past its review date fails the release until it's re-re
 |---|---|---|
 | `HORIZON_SPARC_URL` | none | SPARC's base URL, `https://` only |
 | `HORIZON_SPARC_TOKEN_FILE` | none | File holding the SPARC API token, owner-only |
-| `HORIZON_OIDC_ISSUER` | none | Agency IdP issuer URL |
-| `HORIZON_DB_DSN` | `sqlite:///data/horizon.db` | Ledger and projections |
+| `HORIZON_OIDC_ISSUER` | none | Agency IdP issuer URL. Until sign-in lands (#191), `horizon serve` **refuses to start** with it set, rather than accept the persona header in its place |
+| `HORIZON_LEDGER_DSN` | none | The ledger file (`horizon serve`, `rebuild`, `ingest`; `-ledger`). Append-only and hash-chained. Replaces `HORIZON_DB_DSN` (#19, P2-4) |
+| `HORIZON_CACHE_DSN` | none | The stored-answer cache (`-cache`). **A file of its own, never the ledger's**: it can be deleted at any time, and `horizon rebuild` refills it |
+| `HORIZON_DOCUMENTS_DIR` | none | The folder the ledger's documents are in (`-dir`): `sparcpull`'s output, or a folder `horizon ingest` recorded. A file whose bytes do not match the ledger's digest is refused |
 | `HORIZON_EVIDENCE_URI` | none | Object store for evidence |
 | `HORIZON_SIGNING_CERT` | none | PKI certificate and key reference |
 | `HORIZON_BUCKETS` | `0,7,14,30` | Projection horizons in days |

@@ -38,7 +38,7 @@ The process of record lives in `docs/dev/`:
 
 ## What this repository is
 
-SPARC Horizon is at the **prototype stage**. The service (`cmd/horizon`) does not exist yet, but the repository holds the design docs, two machine-readable contracts, the static HTML demos, a Go module of ten-plus packages (identifier grammar, fixtures, tree builder, authorization, OSCAL probe, a mock API server), and a container image that serves the mock API and the demos (`docs/08-build-deploy.md`).
+SPARC Horizon is at the **prototype stage**. The service (`cmd/horizon`) serves the API from the append-only ledger (`serve`, `rebuild`, `ingest`) or from a folder with no ledger (`mock`), on loopback only until sign-in lands (#191). The repository also holds the design docs, two machine-readable contracts, the static HTML demos, a Go module of twenty-odd packages (identifier grammar, fixtures, tree builder, authorization, OSCAL probe, projection engine, ledger, materialisation, recompute audit), and a container image whose default command serves the mock API and the demos (`docs/08-build-deploy.md`).
 
 Go 1.27 (`go.mod`); the verification gate and its commands are in `docs/dev/issue_rules.md`, and CI in `.github/workflows/`. Build and run the image with `docker build -t sparc-horizon:dev . && docker run --rm -p 8080:8080 sparc-horizon:dev`; releases go through `build-sign-publish.yml` from a pushed `v*` tag only.
 

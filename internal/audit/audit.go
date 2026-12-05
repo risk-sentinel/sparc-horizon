@@ -52,6 +52,12 @@ import (
 // PersonaHeader selects the caller on the mock (docs/04-api.md).
 const PersonaHeader = "X-Horizon-Persona"
 
+// The contract's node-scoped and export paths.
+const (
+	nodesPath  = "/v1/nodes/"
+	exportPath = "/v1/export/oscal/"
+)
+
 // Offsets are the horizon buckets docs/05-projection-engine.md materialises,
 // in days from today. Decision dates are added from the documents.
 var Offsets = []int{0, 7, 14, 30}
@@ -113,7 +119,6 @@ func (r Report) Empty() []string {
 type auditor struct {
 	opts   Options
 	client *http.Client
-	ctx    context.Context
 	report Report
 	local  *view.View
 }
@@ -126,12 +131,12 @@ type auditor struct {
 // Run audits the server at opts.Base. An error is a run that could not be
 // carried out; a disagreement is a Mismatch in the report.
 func Run(ctx context.Context, opts Options) (Report, error) {
-	a := &auditor{opts: opts, client: opts.HTTP, ctx: ctx}
+	a := &auditor{opts: opts, client: opts.HTTP}
 	if a.client == nil {
 		a.client = http.DefaultClient
 	}
 	var personas []view.Persona
-	if _, err := a.getJSON("", "/mock/personas", &personas); err != nil {
+	if _, err := a.getJSON(ctx, "", "/mock/personas", &personas); err != nil {
 		return a.report, fmt.Errorf("personas: %w", err)
 	}
 	a.report.Personas = len(personas)
@@ -139,7 +144,7 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 	trees := map[string]*tree.Node{}
 	for _, p := range personas {
 		var n tree.Node
-		code, err := a.getJSON(p.ID, "/v1/tree", &n)
+		code, err := a.getJSON(ctx, p.ID, "/v1/tree", &n)
 		if err != nil {
 			return a.report, fmt.Errorf("%s: tree: %w", p.ID, err)
 		}
@@ -148,7 +153,7 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 		}
 	}
 
-	files, err := a.collect(personas, trees)
+	files, err := a.collect(ctx, personas, trees)
 	if err != nil {
 		return a.report, err
 	}
@@ -160,7 +165,7 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 	dates := horizons(opts.Today, files)
 	a.report.Dates = len(dates)
 	for _, p := range personas {
-		a.persona(p, trees[p.ID], dates)
+		a.persona(ctx, p, trees[p.ID], dates)
 	}
 	return a.report, nil
 }
@@ -168,23 +173,23 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 // collect exports every boundary every persona can see and downloads each
 // document, checking it against the export's digest. The same href must
 // carry the same bytes for every caller.
-func (a *auditor) collect(personas []view.Persona, trees map[string]*tree.Node) (map[string][]byte, error) {
+func (a *auditor) collect(ctx context.Context, personas []view.Persona, trees map[string]*tree.Node) (map[string][]byte, error) {
 	files := map[string][]byte{}
 	boundaries := map[string]bool{}
 	for _, p := range personas {
 		for _, b := range nodesOf(trees[p.ID], tree.Boundary) {
 			var e view.Export
-			code, err := a.getJSON(p.ID, "/v1/export/oscal/"+url.PathEscape(b), &e)
+			code, err := a.getJSON(ctx, p.ID, exportPath+url.PathEscape(b), &e)
 			if err != nil {
 				return nil, fmt.Errorf("%s: export %s: %w", p.ID, b, err)
 			}
 			if code != http.StatusOK {
-				a.mismatch(p.ID, "/v1/export/oscal/"+b, fmt.Sprintf("a boundary in the caller's tree is not exportable (%d)", code))
+				a.mismatch(p.ID, exportPath+b, fmt.Sprintf("a boundary in the caller's tree is not exportable (%d)", code))
 				continue
 			}
 			boundaries[b] = true
 			for _, d := range e.Documents {
-				if err := a.download(p.ID, d, files); err != nil {
+				if err := a.download(ctx, p.ID, d, files); err != nil {
 					return nil, err
 				}
 			}
@@ -195,8 +200,8 @@ func (a *auditor) collect(personas []view.Persona, trees map[string]*tree.Node) 
 	return files, nil
 }
 
-func (a *auditor) download(persona string, d view.ExportDocument, files map[string][]byte) error {
-	code, body, err := a.get(persona, d.Href)
+func (a *auditor) download(ctx context.Context, persona string, d view.ExportDocument, files map[string][]byte) error {
+	code, body, err := a.get(ctx, persona, d.Href)
 	if err != nil {
 		return fmt.Errorf("%s: %s: %w", persona, d.Href, err)
 	}
@@ -219,40 +224,44 @@ func (a *auditor) download(persona string, d view.ExportDocument, files map[stri
 }
 
 // persona asks every question this persona can ask, of both sides.
-func (a *auditor) persona(p view.Persona, root *tree.Node, dates []time.Time) {
-	party := p.PartyUUID
-	a.compare(p.ID, "/v1/tree", localOf(a.local.Authorizer().Subtree(party)))
+func (a *auditor) persona(ctx context.Context, p view.Persona, root *tree.Node, dates []time.Time) {
+	a.compare(ctx, p.ID, "/v1/tree", localOf(a.local.Authorizer().Subtree(p.PartyUUID)))
 	chains := map[string]bool{}
 	for _, id := range nodesOf(root, "") {
 		a.report.Nodes++
 		for _, at := range dates {
-			h := at.Format(view.DateLayout)
-			q := "?horizon=" + h
-			heat, ok := a.local.Heat(party, id, at)
-			a.compare(p.ID, "/v1/nodes/"+id+"/heat"+q, local(heat, ok))
-			for _, col := range heat.Columns {
-				c, ok := a.local.Cell(party, id, col, at)
-				a.compare(p.ID, "/v1/nodes/"+id+"/cell"+q+"&col="+url.QueryEscape(col), local(c, ok))
-				a.report.Cells++
-				for _, ctl := range c.Controls {
-					chains[ctl.Chain] = true
-				}
-			}
-			n, ok := a.local.NextAction(party, id, at)
-			a.compare(p.ID, "/v1/nodes/"+id+"/next-action"+q, local(n, ok))
-			if n.Chain != "" {
-				chains[n.Chain] = true
-			}
+			a.node(ctx, p, id, at, chains)
 		}
 		if nodeType(root, id) == tree.Boundary {
-			e, ok := a.local.Export(party, id)
-			a.compare(p.ID, "/v1/export/oscal/"+id, local(e, ok))
+			e, ok := a.local.Export(p.PartyUUID, id)
+			a.compare(ctx, p.ID, exportPath+id, local(e, ok))
 		}
 	}
 	for _, id := range sortedKeys(chains) {
-		c, ok := a.local.Chain(party, id)
-		a.compare(p.ID, "/v1/controls/"+id+"/chain", local(c, ok))
+		c, ok := a.local.Chain(p.PartyUUID, id)
+		a.compare(ctx, p.ID, "/v1/controls/"+id+"/chain", local(c, ok))
 		a.report.Chains++
+	}
+}
+
+// node compares one node's heat, its drawn cells and its next action at one
+// date, collecting the chains they name.
+func (a *auditor) node(ctx context.Context, p view.Persona, id string, at time.Time, chains map[string]bool) {
+	party, q := p.PartyUUID, "?horizon="+at.Format(view.DateLayout)
+	heat, ok := a.local.Heat(party, id, at)
+	a.compare(ctx, p.ID, nodesPath+id+"/heat"+q, local(heat, ok))
+	for _, col := range heat.Columns {
+		c, ok := a.local.Cell(party, id, col, at)
+		a.compare(ctx, p.ID, nodesPath+id+"/cell"+q+"&col="+url.QueryEscape(col), local(c, ok))
+		a.report.Cells++
+		for _, ctl := range c.Controls {
+			chains[ctl.Chain] = true
+		}
+	}
+	n, ok := a.local.NextAction(party, id, at)
+	a.compare(ctx, p.ID, nodesPath+id+"/next-action"+q, local(n, ok))
+	if n.Chain != "" {
+		chains[n.Chain] = true
 	}
 }
 
@@ -276,9 +285,9 @@ func localOf(n *tree.Node) expected { return local(n, n != nil) }
 
 // compare asks the server and checks it against the recomputed answer. A
 // refusal is any 404: its body is the shared error shape, not an answer.
-func (a *auditor) compare(persona, path string, want expected) {
+func (a *auditor) compare(ctx context.Context, persona, path string, want expected) {
 	a.report.Compared++
-	code, body, err := a.get(persona, path)
+	code, body, err := a.get(ctx, persona, path)
 	switch {
 	case err != nil:
 		a.mismatch(persona, path, err.Error())
@@ -295,8 +304,8 @@ func (a *auditor) mismatch(persona, path, detail string) {
 	a.report.Mismatches = append(a.report.Mismatches, Mismatch{Persona: persona, Path: path, Detail: detail})
 }
 
-func (a *auditor) get(persona, path string) (int, []byte, error) {
-	req, err := http.NewRequestWithContext(a.ctx, http.MethodGet, a.opts.Base+path, nil)
+func (a *auditor) get(ctx context.Context, persona, path string) (int, []byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.opts.Base+path, nil)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -318,8 +327,8 @@ func (a *auditor) get(persona, path string) (int, []byte, error) {
 	return resp.StatusCode, body, nil
 }
 
-func (a *auditor) getJSON(persona, path string, into any) (int, error) {
-	code, body, err := a.get(persona, path)
+func (a *auditor) getJSON(ctx context.Context, persona, path string, into any) (int, error) {
+	code, body, err := a.get(ctx, persona, path)
 	if err != nil || code != http.StatusOK {
 		return code, err
 	}

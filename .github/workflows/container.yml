@@ -204,6 +204,22 @@ jobs:
         with:
           persist-credentials: false
 
+      # Docker Hub pulls count against the org's paid account rather than the
+      # runner's IP (#102, container-build-sign#378). A step login, not
+      # container credentials, so a fork PR, which gets no secrets, still runs
+      # and pulls anonymously. The digest pins the bytes either way.
+      - name: Log in to Docker Hub (when the secrets are present)
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DOCKERHUB_USERNAME:-}" ] || [ -z "${DOCKERHUB_TOKEN:-}" ]; then
+            echo "::notice::No Docker Hub credentials (a fork PR, or an adopter outside the org): pulling anonymously."
+            exit 0
+          fi
+          printf '%s' "${DOCKERHUB_TOKEN}" | docker login -u "${DOCKERHUB_USERNAME}" --password-stdin
+
       - name: Build the image
         run: docker build -t "${IMAGE}" .
 

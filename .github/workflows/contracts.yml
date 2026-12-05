@@ -31,7 +31,10 @@ jobs:
     # starts; an expression that drops them to null is refused the same way
     # (measured on #148). Docker Hub allows a hosted runner 100 anonymous pulls
     # an hour per runner IP (measured on #148), and a job pulls once. The digest
-    # pins the bytes, so a login adds no integrity.
+    # pins the bytes, so a login adds no integrity. Re-decided in #102 (owner,
+    # 2026-12-04): credentials go only where a fork PR never pulls, which is the
+    # main-only Sonar emit, the PR-findings job (it skips forks before the
+    # pull) and the recompute audit (a step login, which can be skipped).
     container: risksentinel/sparc-ci-runner@sha256:696b62cd851554b91d4ffd592f14add83f4346a2d053574cbc0a8ec955f33935  # v0.12.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

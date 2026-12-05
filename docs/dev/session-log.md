@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-04 (#19, P2-2). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-04 (#102). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,25 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-04 — #102 (fleet HDF adoption) — `feature/102_hdf_fleet_adoption`
+
+**In flight:** nothing unpushed once the PR is open. **After the merge:** the Sonar emit runs on `main` for the first time as the canonical copy. Confirm in that run:
+- `hdf version` reports 3.8.0;
+- the project key is verified;
+- every label and the `github=` external ID read back;
+- `hdf validate --type results` passes;
+- the object lands at `risk-sentinel/<date>/sparc-horizon/sonarqube/` and `latest/`.
+
+The bucket now comes from the `EVIDENCE_BUCKET` variable, not the `COMPLIANCE_S3_BUCKET` secret, and their equality could not be checked from here. #102 stays open for the `sca-scan.yml` re-port (container-build-sign#427).
+
+**Owner decisions, 2026-12-04:** #102 goes ahead of P2-3. Image-pull credentials go on every `sparc-ci-runner` job **that a fork PR never pulls** (the Sonar emit, PR findings, the recompute audit); the five PR-time container jobs stay anonymous, because empty credentials fail a fork PR before the job starts (#148). Both container-build-sign issues filed.
+
+**Rejected:** editing the canonical emit to keep our old "wait for an analysis on `main`" step. It would be drift that `check` flags. It also never pinned the commit, so it did not fix what container-build-sign#428 describes.
+
+**Upstream, checked 2026-12-04:** container-build-sign `main` at `e82a4b5` (#426 merged); `pin.env` at sparc-ci-runner v0.12.0, the digest Horizon uses. dev-sec-ops-baseline v0.12.2 still has `continue-on-error` on the secret-scan credential step (X-21, its #102).
 
 ---
 

@@ -79,4 +79,11 @@
   control: emitted to the evidence bucket under the existing role-scoped prefix,
   countersigned through the SPARC federation, or both. This constrains the federation
   contract, so it is a phase-0 decision rather than an implementation detail.
-  Threat model TM-4
+  Threat model TM-4.
+  **Decided 2026-12-05 (owner):** through SPARC. Horizon posts its head to SPARC, which
+  stores it write-once through its own storage and returns a URI
+  (risk-sentinel/sparc#1435), so Horizon holds no cloud SDK or storage credential. This
+  supersedes the decision of 2026-12-04 to write to the evidence bucket directly
+  (sparc-iac#894, now reframed as retention on SPARC's storage). Federation
+  countersigning stays a P6 addition. TM-4 stays open until a head is anchored and read
+  back

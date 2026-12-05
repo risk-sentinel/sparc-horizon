@@ -129,6 +129,14 @@ attestation being emitted as real, and the failure is silent and durable.
 - Any emitted artifact carries its origin, so an escaped simulation is identifiable after
   the fact rather than merely believed impossible.
 
+**Status, 2026-12-05 (#19, P2-3; logged below, folded in at the next checkpoint).** The
+ledger half is built. `ledger.Open` is the only way to get a `*Writer`; overlays will be
+handed a `*Reader`, which has no method that writes and no exported field.
+`TestAReaderCannotWrite` requires two programs that try (appending through a `Reader`,
+reaching its database) to fail to compile, against a control that does, and
+`TestReaderExposesOnlyReads` fails when a method is added to `Reader` until someone has
+decided it cannot write. The emit half (no OSCAL or `saf attest` from an overlay) is P4 and P7.
+
 ### TM-3 — The projection can be attacked through its inputs alone
 
 A control reads as down when it fails, when an observation `expires` before the
@@ -168,6 +176,15 @@ evidence bucket under the existing boundary prefix, where the write path is alre
 role-scoped and independently readable; countersign it through the SPARC federation; or
 both. Recorded in `docs/10-risks-decisions.md` as an open phase-0 decision rather than
 resolved here, because it constrains the federation contract.
+
+**Decided, 2026-12-05 (owner; logged below, folded in at the next checkpoint).** The head is
+anchored **through SPARC**: Horizon posts its head to SPARC, which stores it write-once through
+its own storage and returns a URI (risk-sentinel/sparc#1435). An earlier decision, the day
+before, had Horizon write to the evidence bucket itself (sparc-iac#894). That would have put a
+cloud SDK in a service that must run wherever SPARC runs, so #894 now asks only for write-once
+retention on SPARC's storage. Federation countersigning stays the P6 addition. **TM-4 stays
+open** until a head has been anchored and read back. Until then the ledger logs its head on
+every `sparcpull -ledger` run.
 
 ### TM-5 — Signing key compromise forges attestations that recompute correctly
 
@@ -368,7 +385,7 @@ faithfully, and for one assembly it does not.
 | TM-1 | Authorization via document ingestion | Requirement | P1 |
 | TM-2 | What-if isolation | Requirement — structural, not a runtime guard | P2, P7 |
 | TM-3 | Projection inputs and staleness | Requirement | P2 |
-| TM-4 | Chain head has no independent anchor | Deferred — open decision | `docs/10-risks-decisions.md` |
+| TM-4 | Chain head has no independent anchor | Decided 2026-12-05: anchor through SPARC; open until a head is anchored and read back | P2-3 (head), `sparc#1435` |
 | TM-5 | Signing key compromise | Requirement + one accepted risk | P4, P7 |
 | TM-6 | Predictable UUIDs used as addressing | Requirement + `sparc` ask | P6, cross-repo |
 | TM-7 | Silent evidence stall | Requirement | S1 |
@@ -454,6 +471,7 @@ how long it lasted.
 | 2026-12-04 | #165 — **operator CLIs published as signed release binaries, and the service and CLIs built on Go's FIPS 140-3 module.** A new artifact distribution channel: ten binaries per release, run on operators' workstations, each with a Sigstore bundle under the image's keyless identity and a signed `SHA256SUMS`. The cryptographic module under every TLS connection to SPARC changes to the FIPS module, in FIPS mode | **Judgement call.** Who may assert into the boundary is unchanged: `sparcpull` still reads with the operator's token and verifies no document signature (TM-1, P2). But what Horizon ships, and runs outside its deployment, widened | **No.** TM-1's ingestion requirement is unaffected; the transport finding gains a validated module rather than losing anything | **Logged.** For the P1-exit checkpoint: the binaries' signing identity is the image's, so a compromise of the release workflow now reaches operator workstations as well as the deployment |
 | 2026-12-04 | #19 (P2-1) — **a boundary's cell now depends on another boundary's documents.** An inherited control is down when its provider's assessment of the provided control is down, joined `inherited.provided-uuid` → `export.provided.uuid`. A risk's `status` now decides whether it blocks, and an open POA&M milestone takes a control down. Each cell computes the evidence it came from, by the received bytes' SHA-256 | **Judgement call.** Trust boundary — what Horizon trusts: a provider's assessment results now change what a leveraging boundary's AO sees, which is the input surface TM-3 describes, widened across boundaries | **No, it extends.** TM-3's attack-through-inputs now reaches a leveraging boundary through its provider's documents; TM-6 (who may assert an object) governs which provider statement is believed. A provider's blocker does **not** propagate, so a provider cannot turn another boundary red, only down. Reasons never name the provider, so the 404 rule holds. TM-3's attribution requirement is **partly met**: the evidence is computed per cell but not yet recorded with a materialised cell (P2-4) | **Logged.** For the P1-exit checkpoint, with the expiry derivation that will reword TM-3 (sparc#1431, sparc#1432) |
 | 2026-12-04 | #19 (P2-2) — **the recompute audit is a required check** against the image, over the fixtures and NIST's set. Its first run found an input the export did not carry: component definitions, which key a chain; **the export now lists them** (an additive contract change). "From exported OSCAL alone" now means from the exports of the boundaries a cell depends on, since an inherited cell depends on its provider's | **Judgement call.** No trigger strictly: who may assert into the boundary is unchanged. Logged because it puts TM-3's strongest control into force, and because the export, a trust surface (the 404 rule), gained a document type | **No, it enforces.** TM-3 named recomputation as the strongest control and it is now gated. Two limits are recorded rather than argued away: the audit recomputes with the same engine, so it proves dependence on the exports, not correctness; and against the image it covers what the served personas reach, 3 of the fixtures' 7 boundaries (`internal/audit`'s own test covers all 7). A component definition is exported only to a caller who can see a boundary that uses it | **Logged.** For the P1-exit checkpoint |
+| 2026-12-05 | #19 (P2-3) — **the ledger exists.** `internal/ledger` (SQLite through the pure-Go `modernc.org/sqlite`, a new dependency of nine modules in `go.mod`) records documents received and removed, and grant changes, hash-chained over RFC 8785 entries with an in-house JCS. `sparcpull -ledger` writes it, each file and its entries in one transaction. **TM-4 decided**: the head is anchored through SPARC (sparc#1435), not written to the bucket by Horizon. Document bytes are not copied into the ledger; they are referenced by digest, and replay of history needs SPARC to keep each export revision (sparc#1434) | **Judgement call.** Who may assert into the boundary is unchanged. Logged because it builds TM-1's ledger requirement, TM-2's type separation and TM-9's digest-as-received, adds a third-party dependency to the trust table's Go module graph, and settles TM-4 | **No, it builds.** TM-1: a grant change is its own ledger entry. TM-2: enforced by type, held by a compile test. TM-4: decided, still open. One limit recorded rather than argued away: the triggers stop Horizon's own mistakes, not someone holding the file, who can drop them; `Verify` detects that edit only until a rewrite republishes a consistent head, which is TM-4 | **Logged.** For the P2-exit checkpoint |
 
 ### What went wrong with this ledger, recorded rather than fixed quietly
 

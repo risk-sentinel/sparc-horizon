@@ -16,6 +16,12 @@
 // responsible-roles) are compared with the copy it
 // replaces, and every grant added or removed is logged on its own line, so a
 // privilege change is never only "1 transferred" (#155, TM-1).
+//
+// With -ledger, each document written or removed and each grant change is
+// also recorded in Horizon's append-only, hash-chained ledger (P2-3), in the
+// same all-or-nothing step as the file. The ledger is verified before anything
+// is appended, and its head is logged at the end: that is the value an anchor
+// stores (TM-4).
 package main
 
 import (
@@ -30,14 +36,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/risk-sentinel/sparc-horizon/internal/ledger"
 	"github.com/risk-sentinel/sparc-horizon/internal/sparc"
 	"github.com/risk-sentinel/sparc-horizon/internal/version"
 )
 
 type options struct {
-	url, tokenFile, out, cache string
-	timeout                    time.Duration
-	version                    bool
+	url, tokenFile, out, cache, ledger string
+	timeout                            time.Duration
+	version                            bool
 }
 
 func main() {
@@ -65,7 +72,16 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintln(stderr, "sparcpull:", err)
 		return 2
 	}
-	return sparc.Pull(ctx, c, opts.out, stderr)
+	if opts.ledger == "" {
+		return sparc.Pull(ctx, c, opts.out, stderr)
+	}
+	led, err := ledger.Open(ctx, opts.ledger)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "sparcpull:", err)
+		return 2
+	}
+	defer func() { _ = led.Close() }()
+	return sparc.PullTo(ctx, c, opts.out, stderr, led)
 }
 
 func parseFlags(args []string, stderr io.Writer) (options, error) {
@@ -77,6 +93,7 @@ func parseFlags(args []string, stderr io.Writer) (options, error) {
 		"file holding the SPARC API token, owner-only (env HORIZON_SPARC_TOKEN_FILE)")
 	fs.StringVar(&o.out, "out", "", "folder to write the documents into (required)")
 	fs.StringVar(&o.cache, "cache", "", "ETag cache folder (default: the user cache dir)")
+	fs.StringVar(&o.ledger, "ledger", "", "also record to this ledger file, created owner-only if missing (optional)")
 	fs.DurationVar(&o.timeout, "timeout", sparc.DefaultTimeout, "per-request timeout")
 	fs.BoolVar(&o.version, "version", false, "print the version, commit and FIPS 140-3 mode, then exit")
 	if err := fs.Parse(args); err != nil {

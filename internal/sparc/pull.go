@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/risk-sentinel/sparc-horizon/internal/grants"
+	"github.com/risk-sentinel/sparc-horizon/internal/ledger"
 )
 
 // Pull's folder is its own: the first run marks it, a later run refuses an
@@ -37,13 +38,24 @@ type Fetcher interface {
 // failed (what succeeded is written and nothing is removed), 2 when out is
 // not a folder Pull may write.
 func Pull(ctx context.Context, c Fetcher, out string, stderr io.Writer) int {
+	return PullTo(ctx, c, out, stderr, nil)
+}
+
+// PullTo is Pull that also records, in led, every document it writes or
+// removes and every grant change, each in the same all-or-nothing step as the
+// file it describes. A nil led is Pull.
+func PullTo(ctx context.Context, c Fetcher, out string, stderr io.Writer, led *ledger.Writer) int {
 	root, err := claim(out)
 	if err != nil {
 		report(stderr, err)
 		return 2
 	}
 	defer func() { _ = root.Close() }()
-	p := &puller{c: c, root: root, log: stderr, written: map[string]bool{}}
+	p := &puller{c: c, root: root, log: stderr, written: map[string]bool{}, led: led}
+	if led != nil {
+		p.ledger = led.Reader()
+		defer p.reportHead(ctx)
+	}
 	defer p.reportGrants()
 	for _, k := range Kinds {
 		p.kind(ctx, k)
@@ -59,7 +71,7 @@ func Pull(ctx context.Context, c Fetcher, out string, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "%s nothing was removed from %s\n", logPrefix, out)
 		return 1
 	}
-	removed, err := prune(root, p.written)
+	removed, err := prune(root, p.written, p.remover(ctx))
 	if err != nil {
 		report(stderr, err)
 		return 1
@@ -77,6 +89,9 @@ type puller struct {
 	written  map[string]bool
 	failures []string
 	grants   []grantChange
+	// led and ledger are nil unless the pull records to a ledger.
+	led    *ledger.Writer
+	ledger *ledger.Reader
 }
 
 // grantChange is one grant a pull added or removed, and the SSP file it is in.
@@ -113,8 +128,8 @@ func (p *puller) kind(ctx context.Context, k Kind) {
 				continue
 			}
 		}
-		if err := writeAtomic(p.root, name, res.Body); err != nil {
-			p.fail(fmt.Errorf("writing %s: %w", name, err))
+		if err := p.store(ctx, d, name, res); err != nil {
+			p.fail(err)
 			continue
 		}
 		p.written[name] = true
@@ -247,7 +262,7 @@ func readDir(root *os.Root) ([]fs.DirEntry, error) {
 
 // prune removes the documents a previous run wrote that this run did not.
 // Only names sparcpull itself writes are candidates.
-func prune(root *os.Root, keep map[string]bool) ([]string, error) {
+func prune(root *os.Root, keep map[string]bool, remove func(string) error) ([]string, error) {
 	entries, err := readDir(root)
 	if err != nil {
 		return nil, err
@@ -258,7 +273,7 @@ func prune(root *os.Root, keep map[string]bool) ([]string, error) {
 		if e.IsDir() || keep[name] || !ours(name) {
 			continue
 		}
-		if err := root.Remove(name); err != nil {
+		if err := remove(name); err != nil {
 			return removed, err
 		}
 		removed = append(removed, name)

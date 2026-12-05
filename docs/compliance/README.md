@@ -170,6 +170,7 @@ in someone's memory is not reproducible, which is the one property it is for.
 | `control-implementation:horizon-projection` | Projection component's control implementation: the engine's inputs and the recompute audit (#19) |
 | `implemented-requirement:horizon-projection:ca-7` | Projection component, CA-7: the recompute audit (#19, P2-2) |
 | `implemented-requirement:horizon-projection:ca-5` | Projection component, CA-5: POA&M milestones project forward (#19, P2-1) |
+| `implemented-requirement:horizon-ledger:si-7` | Ledger component, SI-7: received documents referenced by digest (#19, P2-3) |
 
 Implemented-requirement UUIDs added from #113 on use `implemented-requirement:<component key without the component: prefix>:<control-id>`. The ones that predate it carry identifiers whose keys were not recorded, and keep them: regenerating them would churn every existing identifier.
 

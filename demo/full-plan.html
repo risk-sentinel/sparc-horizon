@@ -499,9 +499,9 @@ func Roll(kids []Agg) (a Agg) {
  <ul>
   <li><b>Identity:</b> OIDC with the agency IdP. Party UUIDs map to subjects through each party's <code>external-ids</code> (<code>scheme</code> the issuer, <code>id</code> the subject; #156), so roles come from <code>responsible-parties</code> in the documents, not from an admin screen.</li>
   <li><b>Authorization:</b> Roles bind to a node and inherit downward. Every API handler checks the node, not the endpoint.</li>
-  <li><b>Integrity:</b> The ledger is hash-chained; evidence is hashed and signed; exports carry the chain head for verification.</li>
+  <li><b>Integrity:</b> The ledger is append-only and hash-chained over JCS entries, refused an edit by its own database, and verified before every append (<code>internal/ledger</code>, P2-3). Its head is anchored through SPARC, where Horizon cannot rewrite it (risk-sentinel/sparc#1435, open; TM-4). Evidence is hashed and signed; exports carry the chain head for verification.</li>
   <li><b>Federation:</b> mTLS to SPARC peers using the existing trust fabric; bundles are verified before ingestion.</li>
-  <li><b>What-if isolation:</b> Overlays are copy-on-write, never persisted, and cannot emit OSCAL or <code>saf attest</code> files.</li>
+  <li><b>What-if isolation:</b> Overlays are copy-on-write, never persisted, and cannot emit OSCAL or <code>saf attest</code> files. Enforced by type, not by a runtime check: an overlay holds a <code>ledger.Reader</code>, which has no method that writes, and a test requires code that tries to fail to compile (TM-2).</li>
   <li><b>Dogfooding:</b> Horizon runs through the same reusable pipeline and gets its own HDF and OSCAL package.</li>
  </ul>
 </section>
@@ -601,7 +601,7 @@ ENTRYPOINT ["/usr/local/bin/horizon", "serve"]</code></pre>
   <li>Who owns the ranking weights: each AO, or the organization</li>
   <li>When the ledger moves from SQLite to Postgres</li>
   <li>Whether decision dates live only in SSP metadata or also come from the GRC calendar</li>
-  <li><b>Where the ledger's chain head is anchored.</b> The chain detects truncation and edits of an export, but the head is published by the party that holds the ledger, so a wholesale rewrite can be republished consistently. The head needs an anchor its writer does not control: emitted to the evidence bucket under the existing role-scoped prefix, countersigned through the SPARC federation, or both. This constrains the federation contract, so it is a phase-0 decision rather than an implementation detail. Threat model TM-4</li>
+  <li><b>Where the ledger's chain head is anchored.</b> The chain detects truncation and edits of an export, but the head is published by the party that holds the ledger, so a wholesale rewrite can be republished consistently. The head needs an anchor its writer does not control: emitted to the evidence bucket under the existing role-scoped prefix, countersigned through the SPARC federation, or both. This constrains the federation contract, so it is a phase-0 decision rather than an implementation detail. Threat model TM-4. <b>Decided 2026-12-05 (owner):</b> through SPARC. Horizon posts its head to SPARC, which stores it write-once through its own storage and returns a URI (risk-sentinel/sparc#1435), so Horizon holds no cloud SDK or storage credential. This supersedes the decision of 2026-12-04 to write to the evidence bucket directly (sparc-iac#894, now reframed as retention on SPARC's storage). Federation countersigning stays a P6 addition. TM-4 stays open until a head is anchored and read back</li>
  </ul>
 </section>
 </main>

@@ -69,6 +69,46 @@ reach   = framework requirements cleared, from SPARC mappings
 
 Weights are configuration, and every ranking is logged so the ordering can be reviewed with users.
 
+## The ledger
+
+`internal/ledger` is the append-only, hash-chained record that materialisation and
+`horizon rebuild` replay. P2-3 built it, and `sparcpull -ledger <file>` writes it.
+
+| Entry type | Records |
+|---|---|
+| `document-received` | A document taken in: its file name (the key later entries use), kind, SPARC id, document-level UUID, export URI, ETag, size, and SHA-256 over the bytes as received |
+| `document-removed` | A document SPARC no longer lists, with the last digest recorded for it |
+| `grant-changed` | One role grant added, removed or repointed in an SSP, as its own entry apart from the content edit that carried it (TM-1) |
+
+Attestations (P4) and AO decisions (P5) are added as their own types. `anchored` is reserved for
+the TM-4 anchor and refused until it exists.
+
+**The chain.** Each entry is the RFC 8785 (JCS) form of
+`{"at", "payload", "prev", "seq", "type"}`, and its hash is the SHA-256 of those bytes. `prev`
+is the previous entry's hash, or 64 zeros for the first. `Verify` recomputes every hash and
+link and names the first entry that breaks, and `Open` refuses to append to a ledger that
+fails. The JCS implementation covers what entries contain (objects, arrays, strings,
+integers to ±(2^53−1), booleans, null) and refuses fractions and exponents.
+
+**Append-only, twice.** The Go API has no update or delete path, and SQLite triggers refuse an
+UPDATE, a DELETE, or an INSERT whose `seq` or `prev` does not continue the chain. The triggers
+stop Horizon's own mistakes. Someone holding the file can drop them, which `Verify` detects
+until a consistent head is republished, and the anchor (TM-4) is for that.
+
+**Documents are referenced, not copied.** An entry carries a document's digest and URI, the
+way OSCAL back-matter references a resource. SPARC holds the bytes. The document UUID names
+the revision and the digest pins its bytes, because one revision can render to different bytes.
+SPARC renders exports on request, so replaying history needs it to keep each revision's bytes
+(risk-sentinel/sparc#1434). Until then the recorded file in `sparcpull`'s folder is the copy,
+and a change is attributed only against a copy whose digest is the one the ledger last
+recorded.
+
+**The anchor.** The ledger's head (its id, last `seq` and hash) is logged on every
+`sparcpull -ledger` run. It is anchored by posting it to SPARC, which stores it write-once
+and returns a URI (risk-sentinel/sparc#1435). Horizon holds no cloud storage credential.
+
+**What-if overlays** are handed a `ledger.Reader`, which cannot append (TM-2).
+
 ## Materialization
 
 - Projections are materialized per node for horizon buckets: today, +7, +14, +30, and every decision date.

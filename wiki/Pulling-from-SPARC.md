@@ -44,6 +44,7 @@ grant added   ssp-acme.json authorizing-official 3f6c… "Pat Example"
 | SPARC's certificate must chain to your system's trust roots; there is no CA-file option | Trust will follow SPARC's trust-store model when it lands, not a per-deployment file |
 | A second run with nothing changed transfers nothing | Each document's ETag is cached (`-cache`); SPARC answers 304 and the cached copy is used after its digest is checked |
 | Every role holder **added, removed or repointed** since the last pull is printed | A privilege change in a document is a grant, and should be reviewable after the fact |
+| With `-ledger <file>`, every document and every role change is also recorded in an append-only, hash-chained ledger, and the run ends by printing the ledger's head | The ledger is the record Horizon will replay. A ledger that fails its own check stops the run before anything is fetched. A local copy changed outside `sparcpull` is refused rather than recorded |
 | A document SPARC refuses to export as valid OSCAL is named, and the run exits 1 | `sparcpull` asks only for schema-validated OSCAL. Fix it in SPARC |
 | The first run marks the folder; a later run refuses a folder without the mark | A run removes documents SPARC no longer lists, so it must never prune a folder you made |
 

@@ -60,7 +60,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
-		_, _ = fmt.Fprintln(stderr, "sparcpull:", err)
+		fail(stderr, err)
 		return 2
 	}
 	if opts.version {
@@ -69,7 +69,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	c, err := client(opts)
 	if err != nil {
-		_, _ = fmt.Fprintln(stderr, "sparcpull:", err)
+		fail(stderr, err)
 		return 2
 	}
 	if opts.ledger == "" {
@@ -77,11 +77,16 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	led, err := ledger.Open(ctx, opts.ledger)
 	if err != nil {
-		_, _ = fmt.Fprintln(stderr, "sparcpull:", err)
+		fail(stderr, err)
 		return 2
 	}
 	defer func() { _ = led.Close() }()
 	return sparc.PullTo(ctx, c, opts.out, stderr, led)
+}
+
+// fail logs a run-stopping error under the command's name.
+func fail(w io.Writer, err error) {
+	_, _ = fmt.Fprintln(w, "sparcpull:", err)
 }
 
 func parseFlags(args []string, stderr io.Writer) (options, error) {

@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 # SPARC Horizon: API v0 over the fixture federation, the HUD at /, and the
 # static design demos at /demo/.
-# Runs cmd/mockserver until cmd/horizon exists (docs/08-build-deploy.md).
+# The binary is cmd/horizon. Its default command is `horizon mock` over the
+# fixtures; `horizon serve` answers from a ledger (docs/08-build-deploy.md).
 #
 # Base images are pinned by digest only (Sonar docker:S6596). Bump deliberately
 # and re-measure with the scanners.
@@ -45,7 +46,7 @@ RUN pkg=github.com/risk-sentinel/sparc-horizon/internal/version \
     && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOFIPS140=${GOFIPS140} \
     go build -trimpath \
       -ldflags="-s -w -X ${pkg}.Version=${VERSION} -X ${pkg}.Commit=${COMMIT}" \
-      -o /out/horizon ./cmd/mockserver
+      -o /out/horizon ./cmd/horizon
 # The served tree, read-only for every user whatever modes the context carries.
 COPY fixtures/ /out/srv/fixtures/
 COPY demo/ /out/srv/demo/
@@ -120,4 +121,4 @@ EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/horizon"]
 # The fixtures' horizon, so docs/testing.md's outputs reproduce. Point -dir at
 # your own OSCAL to see your own boundary.
-CMD ["-addr", "0.0.0.0:8080", "-dir", "/srv/horizon/fixtures", "-static", "/srv/horizon/web", "-demo", "/srv/horizon/demo", "-horizon", "2026-10-15"]
+CMD ["mock", "-addr", "0.0.0.0:8080", "-dir", "/srv/horizon/fixtures", "-static", "/srv/horizon/web", "-demo", "/srv/horizon/demo", "-horizon", "2026-10-15"]

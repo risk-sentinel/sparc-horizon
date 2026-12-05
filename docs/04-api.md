@@ -37,7 +37,8 @@ requirement whose component the caller cannot see is refused the same way a node
 
 ## The mock
 
-`go run ./cmd/mockserver` serves the contract over a folder of OSCAL documents: the fixture
+`horizon mock` (or `go run ./cmd/mockserver`, the same server under its old name) serves the
+contract over a folder of OSCAL documents: the fixture
 federation by default, or any SSP, assessment plan, assessment results and POA&M (`-dir`).
 `internal/view` computes every response from the documents at the requested `horizon`, joining them
 through the standard OSCAL relationships (#120); the goldens in
@@ -47,7 +48,10 @@ caller; each persona sees a **different tree** rather than the same tree with pa
 which is what makes the 404 rule coherent.
 
 It has no ledger and persists nothing: state is computed when asked, which is P2's projection
-without its materialisation. It answers the write endpoints with 501 rather than
+without its materialisation. `horizon serve` is the same handlers (`internal/api`) over the ledger,
+answering the horizon buckets from stored answers and stating the ledger head on every response
+(`X-Horizon-Ledger-Head`) and on exports (`ledger`) (#19, P2-4). Until sign-in lands (#191), it takes
+the same persona header, and only on loopback. It answers the write endpoints with 501 rather than
 accepting a write and forgetting it. The export names a boundary by slug or SSP UUID and lists its
 SSP, assessment results, POA&Ms and the component definitions its requirements come from, each
 document with its `sha256`; the mock serves those documents byte for byte at the `href` it gave,

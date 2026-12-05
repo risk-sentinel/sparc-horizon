@@ -5,11 +5,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
 
 	"github.com/risk-sentinel/sparc-horizon/internal/api"
+	"github.com/risk-sentinel/sparc-horizon/internal/ledger"
 	"github.com/risk-sentinel/sparc-horizon/internal/materialise"
 	"github.com/risk-sentinel/sparc-horizon/internal/view"
 )
@@ -184,5 +186,41 @@ func TestSurfacesCarryTheirPolicies(t *testing.T) {
 	h.ServeHTTP(w, r)
 	if w.Code != http.StatusMethodNotAllowed || w.Header().Get("Allow") != "GET, HEAD" {
 		t.Errorf("DELETE on a static file: %d, Allow %q", w.Code, w.Header().Get("Allow"))
+	}
+}
+
+// With a ledger, every /v1/ answer states the head in a header and an export
+// carries it as `ledger`; the mock, with no ledger, states neither.
+func TestTheLedgerHeadIsStated(t *testing.T) {
+	v, _ := fixtureServer(t)
+	head := ledger.Head{ID: "led", Seq: 7, Hash: strings.Repeat("a", 64)}
+	var p view.Persona
+	for _, q := range v.Personas() {
+		if _, ok := v.Export(q.PartyUUID, "ods-portal"); ok {
+			p = q
+		}
+	}
+	with := (&api.Server{Source: v, Personas: v.Personas(), Horizon: fixtureToday,
+		Head: func() (ledger.Head, bool) { return head, true }}).Handler()
+	without := (&api.Server{Source: v, Personas: v.Personas(), Horizon: fixtureToday}).Handler()
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/export/oscal/ods-portal", nil)
+	r.Header.Set(api.PersonaHeader, p.ID)
+	w := httptest.NewRecorder()
+	with.ServeHTTP(w, r)
+	if got := w.Header().Get(api.LedgerHeadHeader); got != "id=led; seq=7; hash="+head.Hash {
+		t.Errorf("header %q", got)
+	}
+	if !strings.Contains(w.Body.String(), `"ledger":{"ledger-id":"led","seq":7,"hash":"`) {
+		t.Errorf("export body %s", w.Body.String())
+	}
+	_, body := get(t, without, p.ID, "/v1/export/oscal/ods-portal")
+	if strings.Contains(body, "ledger") {
+		t.Errorf("the mock stated a ledger: %s", body)
+	}
+	// A refused export states nothing but the header.
+	code, body := get(t, with, "nobody-at-all", "/v1/export/oscal/ods-portal")
+	if code != http.StatusUnauthorized || strings.Contains(body, "ledger-id") {
+		t.Errorf("refusal %d %s", code, body)
 	}
 }

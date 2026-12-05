@@ -42,6 +42,28 @@ type Set struct {
 // Len is the number of distinct grants.
 func (s Set) Len() int { return len(s.grants) }
 
+// List is every grant, ordered by role, then party, then component.
+func (s Set) List() []Grant {
+	out := make([]Grant, 0, len(s.grants))
+	for g := range s.grants {
+		out = append(out, g)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.Role != b.Role {
+			return a.Role < b.Role
+		}
+		if a.Party != b.Party {
+			return a.Party < b.Party
+		}
+		return a.Component < b.Component
+	})
+	return out
+}
+
+// Name is the party's name as this SSP gives it, or empty.
+func (s Set) Name(party string) string { return s.names[party] }
+
 // ErrNotSSP is returned for a document with no system-security-plan.
 var ErrNotSSP = errors.New("grants: not an SSP")
 

@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-05 (#19, P2-4a). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-05 (#19, P2-4b). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -44,13 +44,31 @@ that updates out of band goes stale unnoticed, which is the failure this file ex
 
 ---
 
+## 2026-12-05 — #19 (P2-4b, `cmd/horizon`) — `feature/19_horizon_serve`
+
+**In flight:** nothing unpushed once the PR is open. **After the merge:**
+- **Ruleset:** add `Recompute audit (ledger)` to ruleset 23700346, as was done for the other two audit checks. That is 25 required checks, and it is the owner's action.
+- **Host networking:** the ledger entry runs `serve` with `--network host` on `127.0.0.1`. That could not be exercised locally, because macOS Docker Desktop does not share the container's loopback with the host. The first CI run is the proof.
+
+**Owner decision, 2026-12-05 (authentication parity):** sign-in goes through SPARC as an OIDC provider (sparc#1436, Horizon #191, X-34). The agency IdP directly (S2-4) stays as a second issuer. Until #191, `serve` refuses non-loopback addresses and a configured issuer.
+
+**Chosen here:**
+- **`ingest` attributes grants against the ledger's replayed `grant-changed` entries**, because an edit in place leaves no earlier copy. It cannot see a repointed party, since the ledger does not record `external-ids`; `sparcpull` can.
+- **The audit sets an export's `ledger` member aside after checking its shape**, rather than recomputing it. It is provenance, not a projection.
+
+**Rejected:**
+- Copying the source folder into a managed one, so ingest could reuse sparcpull's puller. The puller's names are per SPARC kind, and it has no component definitions, which the chains need.
+- Keeping `cmd/mockserver` as the package. `cmd/horizon` cannot import a main package, so the mock moved to `internal/mock`.
+
+---
+
 ## 2026-12-05 — #19 (P2-4a, materialisation) — `feature/19_materialise`
 
 **In flight:** nothing unpushed once the PR is open. **Next is P2-4b:** `cmd/horizon` (`serve`, `rebuild`, `ingest -dir`, `mock`), the image entrypoint, the ledger head on exports and as a header, and a third `Recompute audit` matrix entry. All owner-approved on #19 (comment 7431854284).
 
 **Design choice made here:** invalidation is by **dependency digest**, not by walking edges. Each stored answer is keyed by the SHA-256 over its node's dependency documents (`view.Dependencies`: the exports of the boundaries under the node, plus everything they inherit from). The rejected alternative was an explicit graph of ancestry and inheritance edges kept beside the engine. It would need updating whenever the engine learns a new input, and it would go stale silently. Assessment plans are not dependencies: they only place an assessment-results document, and placement shows up as a change to the export list.
 
-**Owner question, answered on 2026-12-05 (not yet decided):** does Horizon mirror SPARC's authentication methods? The answer given was no. Horizon binds roles through party `external-ids`, and SPARC exports only OIDC subjects (sparc#1422). PIV would need SPARC to export a PIV identity. Local, LDAP, GitHub and GitLab are left out by design. The decision is pending with the owner.
+**Owner question, 2026-12-05, since decided (see the P2-4b entry):** does Horizon mirror SPARC's authentication methods? The first answer given was no. Horizon binds roles through party `external-ids`, and SPARC exports only OIDC subjects (sparc#1422). PIV would need SPARC to export a PIV identity. Local, LDAP, GitHub and GitLab are left out by design. The decision is pending with the owner.
 
 ---
 

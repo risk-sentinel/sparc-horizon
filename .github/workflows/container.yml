@@ -130,7 +130,7 @@ jobs:
           docker run -d --name hud-fixtures -p 127.0.0.1:8080:8080 "${opts[@]}" "${IMAGE}"
           docker run -d --name hud-nist -p 127.0.0.1:8081:8080 "${opts[@]}" \
             -v "${GITHUB_WORKSPACE}/internal/oscal/testdata/nist:/data:ro" "${IMAGE}" \
-            -addr 0.0.0.0:8080 -dir /data -static /srv/horizon/web -demo /srv/horizon/demo \
+            mock -addr 0.0.0.0:8080 -dir /data -static /srv/horizon/web -demo /srv/horizon/demo \
             -role-alias owner=system-owner -horizon 2023-06-15
           for port in 8080 8081; do
             up=""
@@ -179,7 +179,7 @@ jobs:
   # export's SHA-256), rebuilds the engine from those bytes alone, and
   # compares every heat, cell, next action, chain and export at today, +7,
   # +14, +30 and every decision date. It fails on any difference, and on a run
-  # that compared nothing. Its canaries are Go tests (cmd/mockserver,
+  # that compared nothing. Its canaries are Go tests (internal/mock,
   # TestTheAuditDetectsADivergentServer): a tampered cell, an export missing
   # documents and altered bytes are each reported.
   #
@@ -194,6 +194,12 @@ jobs:
         include:
           - corpus: fixtures
           - corpus: NIST
+          # `horizon serve` over a ledger the image's own `horizon ingest`
+          # recorded from the fixtures: the stored answers, not the mock's
+          # live ones, must recompute from the exports (#19, P2-4). serve
+          # answers on loopback only until sign-in (#191), so it runs on the
+          # host's network rather than behind a published port.
+          - corpus: ledger
     env:
       # The org's CI runner by digest, as ci.yml's Go jobs use it, so the
       # audit is built with the toolchain that lints and tests the code.
@@ -238,8 +244,18 @@ jobs:
           if [ "${CORPUS}" = "NIST" ]; then
             docker run -d --name horizon -p 127.0.0.1:8080:8080 "${opts[@]}" \
               -v "${GITHUB_WORKSPACE}/internal/oscal/testdata/nist:/data:ro" "${IMAGE}" \
-              -addr 0.0.0.0:8080 -dir /data -static /srv/horizon/web -demo /srv/horizon/demo \
+              mock -addr 0.0.0.0:8080 -dir /data -static /srv/horizon/web -demo /srv/horizon/demo \
               -role-alias owner=system-owner -horizon 2023-06-15
+          elif [ "${CORPUS}" = "ledger" ]; then
+            state="${RUNNER_TEMP}/horizon-state"
+            mkdir -p "${state}"
+            # The image runs as 1001, the hosted runner's uid; the bind mount
+            # is the only writable path in a read-only container.
+            docker run --rm "${opts[@]}" -v "${state}:/state" "${IMAGE}" \
+              ingest -ledger /state/ledger.db -dir /srv/horizon/fixtures
+            docker run -d --name horizon --network host "${opts[@]}" -v "${state}:/state" "${IMAGE}" \
+              serve -addr 127.0.0.1:8080 -ledger /state/ledger.db -cache /state/cache.db \
+              -dir /srv/horizon/fixtures -static /srv/horizon/web -demo /srv/horizon/demo
           else
             docker run -d --name horizon -p 127.0.0.1:8080:8080 "${opts[@]}" "${IMAGE}"
           fi

@@ -51,7 +51,7 @@ func TestReaderExposesOnlyReads(t *testing.T) {
 	for i := range rt.NumMethod() {
 		got = append(got, rt.Method(i).Name)
 	}
-	want := []string{"Close", "Events", "Head", "LastDigest", "Verify"}
+	want := []string{"Close", "Documents", "Events", "Grants", "Head", "LastDigest", "Verify"}
 	if !slices.Equal(got, want) {
 		t.Errorf("*Reader's methods are %v, want %v", got, want)
 	}

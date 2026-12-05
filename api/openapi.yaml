@@ -28,6 +28,14 @@ info:
     The cost is accepted and stated here so nobody reads it as a bug: a mistyped node id is
     indistinguishable from one the caller may not see.
 
+    ## Which ledger state an answer came from
+
+    A server with a ledger (`horizon serve`) states the ledger head its answers were computed
+    at, on every `/v1/` response, in `X-Horizon-Ledger-Head: id=<ledger id>; seq=<n>;
+    hash=<hex SHA-256>`, and in an export's `ledger` member. An auditor compares it with the
+    head anchored outside Horizon (TM-4). The mock has no ledger and states neither. Added in
+    #19, P2-4; additive.
+
     ## Projection, not reporting
 
     Every date-bearing response answers "what is the state on date X", where a control is down if
@@ -295,7 +303,9 @@ paths:
         else. That is this boundary's export plus, for a control it inherits, its provider's
         (the provider's export is not included here: it may be a boundary the caller cannot see).
         The documents are the boundary's SSP, assessment results and POA&Ms, and the component
-        definitions its requirements are keyed on (added in #19, P2-2).
+        definitions its requirements are keyed on (added in #19, P2-2). A server with a ledger
+        adds `ledger`, the head the documents were read at (#19, P2-4). It is provenance, not a
+        projection: the recompute audit checks its shape and sets it aside.
       parameters:
         - name: boundary
           in: path
@@ -494,6 +504,18 @@ components:
               href: { type: string }
               sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
             additionalProperties: false
+        ledger:
+          $ref: "#/components/schemas/LedgerHead"
+      additionalProperties: false
+
+    LedgerHead:
+      type: object
+      description: The ledger head an answer was computed at. Present only from a server with a ledger.
+      required: [ledger-id, seq, hash]
+      properties:
+        ledger-id: { type: string }
+        seq: { type: integer, minimum: 0 }
+        hash: { type: string, pattern: "^[0-9a-f]{64}$" }
       additionalProperties: false
 
     AttestationRequest:

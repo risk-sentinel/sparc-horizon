@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-04 (#19, P2-1). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-04 (#19, P2-2). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,26 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-04 — #19 (P2-2, recompute audit) — `feature/19_recompute_audit`
+
+**In flight:** nothing unpushed once the PR is open. **After CI is green on this PR:** add `Recompute audit (fixtures)` and `Recompute audit (NIST)` to the `main` ruleset, for 24 required checks (owner-approved 2026-12-04).
+
+**Owner decisions, 2026-12-04:** "alone" means the union of exports (option A). Per-boundary would need a provider's documents in a leveraging boundary's export, which breaks the 404 rule. Component definitions are added to the export when the audit shows they are needed, which it did on its first run.
+
+**Rejected:**
+- Steps inside the existing smoke job. A step is not a check, and the two corpora should fail separately.
+- Go on the hosted runner. Its version is not pinned, so the audit is built in `sparc-ci-runner` by digest instead.
+- An independent second engine. The claim is about inputs, not arithmetic, and the engine's table tests carry correctness.
+- More fixture personas so the image audit reaches all seven boundaries. That would change the goldens, the HUD picker and the smoke count. `internal/audit`'s own test derives a persona per role holder and covers all seven, which closes the gap without that churn.
+
+**Measured:**
+- Fixtures: 3 personas, 3 boundaries, 10 documents, 7 dates, 17 nodes, 98 cells, 15 chains, 358 answers compared.
+- NIST: 1 persona, 1 boundary, 3 documents, 4 dates, 2 nodes, 4 cells, 1 chain, 23 answers.
+- Against the built image, both passed. A wrong `-role-alias` failed it loudly.
+- The three planted divergences (a tampered cell, an export missing documents, altered bytes) are each reported.
 
 ---
 

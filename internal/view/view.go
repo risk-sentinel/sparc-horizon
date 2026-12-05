@@ -2,6 +2,7 @@ package view
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -30,10 +31,10 @@ type View struct {
 	tree       tree.Result
 	authz      *authz.Authorizer
 	nodes      map[string]*tree.Node
-	cdefReqs   map[string]string
+	cdefReqs   map[string]cdefReq
 	assessed   map[string][]assessment // boundary node id -> assessments
 	byDocument map[string]*Document    // export href -> document
-	docBound   map[string]*boundary    // export href -> its boundary
+	docBound   map[string][]*boundary  // export href -> the boundaries exporting it
 }
 
 // New joins a set. It fails only when no SSP can be built into a tree; every
@@ -42,10 +43,10 @@ func New(set *Set, opts Options) (*View, error) {
 	v := &View{
 		set:        set,
 		nodes:      map[string]*tree.Node{},
-		cdefReqs:   map[string]string{},
+		cdefReqs:   map[string]cdefReq{},
 		assessed:   map[string][]assessment{},
 		byDocument: map[string]*Document{},
-		docBound:   map[string]*boundary{},
+		docBound:   map[string][]*boundary{},
 	}
 	v.links = link(set)
 	if len(v.links.boundaries) == 0 {
@@ -58,9 +59,10 @@ func New(set *Set, opts Options) (*View, error) {
 	v.indexComponentDefinitions()
 	for _, b := range v.links.boundaries {
 		v.assessed[b.id()] = v.assess(b)
+		b.cdefs = cdefsOf(v.assessed[b.id()])
 		for _, d := range v.exportDocs(b) {
 			v.byDocument[hrefOf(d)] = d
-			v.docBound[hrefOf(d)] = b
+			v.docBound[hrefOf(d)] = append(v.docBound[hrefOf(d)], b)
 		}
 	}
 	v.resolveProviders()
@@ -192,18 +194,40 @@ func (v *View) indexComponentDefinitions() {
 	for _, d := range v.set.ofModel(modelCDef) {
 		for _, c := range deref(d.Doc.ComponentDefinition.Components) {
 			for _, ci := range deref(c.ControlImplementations) {
-				v.indexRequirements(ci.ImplementedRequirements)
+				v.indexRequirements(d, ci.ImplementedRequirements)
 			}
 		}
 	}
 }
 
-func (v *View) indexRequirements(irs []oscal.ImplementedRequirementControlImplementation) {
+// cdefReq is a component definition's requirement for a control, and the
+// document that carries it.
+type cdefReq struct {
+	uuid string
+	doc  *Document
+}
+
+func (v *View) indexRequirements(d *Document, irs []oscal.ImplementedRequirementControlImplementation) {
 	for _, ir := range irs {
 		if _, ok := v.cdefReqs[normal(ir.ControlId)]; !ok {
-			v.cdefReqs[normal(ir.ControlId)] = ir.UUID
+			v.cdefReqs[normal(ir.ControlId)] = cdefReq{uuid: ir.UUID, doc: d}
 		}
 	}
+}
+
+// cdefsOf are the component definitions a boundary's assessments key a
+// requirement on, in path order.
+func cdefsOf(as []assessment) []*Document {
+	seen := map[*Document]bool{}
+	var out []*Document
+	for _, a := range as {
+		if a.cdef != nil && !seen[a.cdef] {
+			seen[a.cdef] = true
+			out = append(out, a.cdef)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out
 }
 
 func index(n *tree.Node, into map[string]*tree.Node) {
@@ -309,12 +333,16 @@ func chainOf(a assessment) Chain {
 	return c
 }
 
-// exportDocs are a boundary's SSP, assessment results and POA&Ms, in that
-// order.
+// exportDocs are a boundary's SSP, assessment results, POA&Ms and the
+// component definitions its requirements come from, in that order. Together
+// with the exports of the boundaries it inherits from, they are everything
+// its answers are computed from: the recompute audit (internal/audit) fails
+// on anything else.
 func (v *View) exportDocs(b *boundary) []*Document {
 	out := []*Document{b.ssp}
 	out = append(out, b.ars...)
-	return append(out, b.poams...)
+	out = append(out, b.poams...)
+	return append(out, b.cdefs...)
 }
 
 // hrefOf is where the mock serves a document: under /oscal/, with a leading
@@ -349,10 +377,15 @@ func (v *View) boundaryByRef(ref string) *boundary {
 // is visible. href is the path an Export listed.
 func (v *View) Document(party, href string) ([]byte, bool) {
 	d, ok := v.byDocument[href]
-	if !ok || !v.visible(party, v.docBound[href].id()) {
+	if !ok {
 		return nil, false
 	}
-	return d.Bytes, true
+	for _, b := range v.docBound[href] {
+		if v.visible(party, b.id()) {
+			return d.Bytes, true
+		}
+	}
+	return nil, false
 }
 
 // ParseHorizon reads the contract's horizon parameter; empty means def.

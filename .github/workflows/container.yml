@@ -16,7 +16,8 @@ name: Container
 # containers run detached and are polled, never started by Playwright, so the
 # suite tests the image rather than a dev server.
 #
-# Reporting, not required, until it has been observed on main (S1-13).
+# Reporting, not required, until it has been observed on main (S1-13). The
+# recompute audit job below is required from #19 (P2-2), once observed green.
 
 on:
   pull_request:
@@ -170,3 +171,85 @@ jobs:
           name: playwright-report
           path: web/playwright-report/
           retention-days: 14
+
+  # The recompute audit (docs/09-acceptance.md, #19 P2-2): every answer the
+  # image gives must recompute, byte for byte, from the OSCAL its exports
+  # carry. cmd/recomputeaudit reads every persona's tree, exports and
+  # downloads every visible boundary's documents (checking each against the
+  # export's SHA-256), rebuilds the engine from those bytes alone, and
+  # compares every heat, cell, next action, chain and export at today, +7,
+  # +14, +30 and every decision date. It fails on any difference, and on a run
+  # that compared nothing. Its canaries are Go tests (cmd/mockserver,
+  # TestTheAuditDetectsADivergentServer): a tampered cell, an export missing
+  # documents and altered bytes are each reported.
+  #
+  # Against the image that ships, not a dev server, so a difference between
+  # what the image serves and what it exports is caught where it would ship.
+  recompute-audit:
+    name: Recompute audit (${{ matrix.corpus }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - corpus: fixtures
+          - corpus: NIST
+    env:
+      # The org's CI runner by digest, as ci.yml's Go jobs use it, so the
+      # audit is built with the toolchain that lints and tests the code.
+      CI_RUNNER: risksentinel/sparc-ci-runner@sha256:696b62cd851554b91d4ffd592f14add83f4346a2d053574cbc0a8ec955f33935  # v0.12.0
+      CORPUS: ${{ matrix.corpus }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build -t "${IMAGE}" .
+
+      - name: Build the audit
+        run: |
+          set -euo pipefail
+          docker run --rm -v "${GITHUB_WORKSPACE}:/src" -w /src -e CGO_ENABLED=0 -e GOFLAGS=-buildvcs=false \
+            --user "$(id -u):$(id -g)" -e HOME=/tmp -e GOCACHE=/tmp/gocache -e GOMODCACHE=/tmp/gomod \
+            "${CI_RUNNER}" go build -o /src/recomputeaudit ./cmd/recomputeaudit
+          ./recomputeaudit -version
+
+      - name: Start the image over the ${{ matrix.corpus }}
+        run: |
+          set -euo pipefail
+          opts=(--read-only --cap-drop ALL --security-opt no-new-privileges)
+          if [ "${CORPUS}" = "NIST" ]; then
+            docker run -d --name horizon -p 127.0.0.1:8080:8080 "${opts[@]}" \
+              -v "${GITHUB_WORKSPACE}/internal/oscal/testdata/nist:/data:ro" "${IMAGE}" \
+              -addr 0.0.0.0:8080 -dir /data -static /srv/horizon/web -demo /srv/horizon/demo \
+              -role-alias owner=system-owner -horizon 2023-06-15
+          else
+            docker run -d --name horizon -p 127.0.0.1:8080:8080 "${opts[@]}" "${IMAGE}"
+          fi
+          for _ in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8080/healthz > /dev/null; then
+              echo "PASS — the image is up."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::the image never answered /healthz."
+          docker logs horizon 2>&1 | tail -20
+          exit 1
+
+      - name: Every answer recomputes from the exports
+        run: |
+          set -euo pipefail
+          args=(-url http://127.0.0.1:8080)
+          if [ "${CORPUS}" = "NIST" ]; then
+            args+=(-today 2023-06-15 -role-alias owner=system-owner)
+          fi
+          rc=0
+          ./recomputeaudit "${args[@]}" | tee "${RUNNER_TEMP}/audit.txt" || rc=$?
+          {
+            echo "### Recompute audit (${CORPUS})"
+            echo
+            head -1 "${RUNNER_TEMP}/audit.txt"
+          } >> "${GITHUB_STEP_SUMMARY}"
+          exit "${rc}"

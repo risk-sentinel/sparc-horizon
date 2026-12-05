@@ -1,10 +1,10 @@
 {
   "component-definition": {
-    "uuid": "460aafaf-df97-441c-8f26-fbe0d73eeb22",
+    "uuid": "4168538e-48cd-41c5-b265-d0bf57bbc24e",
     "metadata": {
       "title": "SPARC Horizon",
       "last-modified": "2026-12-04T00:00:00Z",
-      "version": "0.3.8",
+      "version": "0.3.9",
       "oscal-version": "1.2.3",
       "roles": [
         {
@@ -986,6 +986,89 @@
           }
         ],
         "remarks": "Isolation is asserted in the design as a security property. Until the threat model shows the enforcing mechanism, this component's claim is an intention."
+      },
+      {
+        "uuid": "4a9eccaa-2f90-508f-ac65-c93d0fdb06cb",
+        "type": "software",
+        "title": "Projection engine and recompute audit",
+        "description": "Computes the state of every control, cell and node at a date from the OSCAL documents alone (internal/project, internal/view), and audits a running server for any answer its exports do not reproduce (internal/audit, cmd/recomputeaudit).",
+        "purpose": "Make a projected posture reproducible and attributable from exported evidence, so it can be audited without trusting the server.",
+        "links": [
+          {
+            "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/docs/05-projection-engine.md",
+            "rel": "reference"
+          },
+          {
+            "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/docs/09-acceptance.md",
+            "rel": "reference"
+          }
+        ],
+        "remarks": "Operating in the prototype through cmd/mockserver, which computes every response live; cmd/horizon carries it when it exists. Materialisation and the ledger are the Append-only hash-chained ledger component's, still planned.",
+        "control-implementations": [
+          {
+            "uuid": "d4366646-ee26-5ba9-80ea-3e00eab4ed48",
+            "source": "#632cc513-289a-5a22-91e6-f4faea7283a8",
+            "description": "The projection engine's inputs (#19, P2-1) and the recompute audit (#19, P2-2).",
+            "implemented-requirements": [
+              {
+                "uuid": "a21038b2-d970-5929-8369-58d0bf61fc33",
+                "control-id": "ca-7",
+                "description": "Continuous monitoring is a projection over the evidence, and every projected answer is recomputable from the exported OSCAL alone. cmd/recomputeaudit reads a running server as each persona, downloads every document its exports list (checking each against the export's SHA-256), rebuilds the engine from those bytes, and compares every heat, cell, next action, chain and export at today, +7, +14, +30 and every decision date, byte for byte. It is a required check against the image that ships, over the fixtures and NIST's example set.",
+                "props": [
+                  {
+                    "name": "implementation-status",
+                    "value": "partial"
+                  }
+                ],
+                "links": [
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/audit/audit.go",
+                    "rel": "implementation"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/cmd/recomputeaudit/main.go",
+                    "rel": "implementation"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/cmd/mockserver/audit_test.go",
+                    "rel": "evidence"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/.github/workflows/container.yml",
+                    "rel": "evidence"
+                  }
+                ],
+                "remarks": "Partial: the projection is computed live, not materialised, and evidence without an observation expires reads as valid until sparc#1432 and Horizon's expiry derivation land. The audit recomputes with the same engine, so it proves the answers depend on nothing the exports do not carry, not that the engine is right; the engine's table tests carry that. Against the image it covers what the served personas reach, 3 of the fixtures' 7 boundaries; internal/audit's own test derives a persona per role holder and covers all 7. Its canaries are Go tests: a tampered cell, an export missing documents and altered bytes are each reported."
+              },
+              {
+                "uuid": "dc47fb23-6a22-58fd-8463-c24b4700090e",
+                "control-id": "ca-5",
+                "description": "An open POA&M milestone that falls due before the projection date takes a control down, whatever the assessment said: the earliest milestone task on a risk that is still open, in a remediation not completed. A closed or deviation-approved risk neither blocks nor holds a milestone open.",
+                "props": [
+                  {
+                    "name": "implementation-status",
+                    "value": "partial"
+                  }
+                ],
+                "links": [
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/view/assess.go",
+                    "rel": "implementation"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/project/state.go",
+                    "rel": "implementation"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/view/engine_test.go",
+                    "rel": "evidence"
+                  }
+                ],
+                "remarks": "Partial: Horizon reads POA&Ms and does not yet write them; AO decisions with conditions are P5."
+              }
+            ]
+          }
+        ]
       }
     ],
     "back-matter": {

@@ -385,12 +385,29 @@ produced a false green somewhere in it.
 
 ### The recompute audit is part of the gate for engine changes
 
-Any change under `internal/project/`, `internal/ledger/`, or `internal/oscal/`
-must run the recompute-from-OSCAL test: export the fixture federation, recompute
-every cell at every tier from the exported documents alone, and diff against the
-served heat response. This is the acceptance claim in
+Any change under `internal/project/`, `internal/view/`, `internal/ledger/`, or
+`internal/oscal/` must run the recompute-from-OSCAL audit: every answer the
+server gives, recomputed from the documents its exports carry and from nothing
+else, byte for byte. This is the acceptance claim in
 [`docs/09-acceptance.md`](../09-acceptance.md); a change that cannot pass it is
 a change to the claim, not to the code.
+
+It runs in `go test` (`cmd/mockserver`, `TestEveryAnswerRecomputesFromTheExports`)
+and, since #19 (P2-2), as two required checks against the image that ships,
+`Recompute audit (fixtures)` and `Recompute audit (NIST)`. Against a running
+server:
+
+```bash
+go run ./cmd/recomputeaudit -url http://127.0.0.1:8080                 # the fixtures
+go run ./cmd/recomputeaudit -url http://127.0.0.1:8081 -today 2023-06-15 -role-alias owner=system-owner  # NIST's set
+```
+
+Read the first line, not only the exit status: it counts personas, boundaries,
+documents, dates, nodes, cells and chains, and a run that compared nothing in
+any of them fails. **Against a server it covers what the server's personas
+reach**: the image's fixtures serve three personas, which reach three of the
+seven boundaries. `internal/audit`'s own test derives a persona for every role
+holder instead, and covers all seven.
 
 ---
 

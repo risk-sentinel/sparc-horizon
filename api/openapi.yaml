@@ -291,7 +291,11 @@ paths:
       summary: Assessment results and POA&M for a boundary
       description: |
         The export any GRC can render, and the input to the recompute audit: every cell at every
-        tier must recompute from these documents alone.
+        tier must recompute from the exports of the boundaries it depends on, and from nothing
+        else. That is this boundary's export plus, for a control it inherits, its provider's
+        (the provider's export is not included here: it may be a boundary the caller cannot see).
+        The documents are the boundary's SSP, assessment results and POA&Ms, and the component
+        definitions its requirements are keyed on (added in #19, P2-2).
       parameters:
         - name: boundary
           in: path
@@ -486,7 +490,7 @@ components:
             type: object
             required: [model, href]
             properties:
-              model: { type: string, enum: [system-security-plan, assessment-results, plan-of-action-and-milestones] }
+              model: { type: string, enum: [system-security-plan, assessment-results, plan-of-action-and-milestones, component-definition] }
               href: { type: string }
               sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
             additionalProperties: false

@@ -3,7 +3,7 @@
 ## Criteria
 
 - Fixtures for one federation, four organizations, seven boundaries, and about twenty systems pass `sparc-validate`, and UUIDs are identical across two regenerations.
-- Every heatmap cell at every tier recomputes identically from exported OSCAL alone.
+- Every heatmap cell at every tier recomputes identically from exported OSCAL alone: from the exports of the boundaries it depends on, which for an inherited control includes its provider's. **Measured by `cmd/recomputeaudit`** against the image on every pull request, byte for byte, over the fixtures and NIST's example set (#19, P2-2; [`04-api.md`](04-api.md#the-recompute-audit)).
 - The heat endpoint answers in under 300 ms at p95 with 10,000 controls.
 - An ISO finds the top ATO blocker for their boundary in under 30 seconds in a moderated session.
 - An attestation made in the UI reaches SPARC, is applied to the next HDF run through `saf attest`, and turns the cell green at every tier.

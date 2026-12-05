@@ -48,12 +48,32 @@ which is what makes the 404 rule coherent.
 
 It has no ledger and persists nothing: state is computed when asked, which is P2's projection
 without its materialisation. It answers the write endpoints with 501 rather than
-accepting a write and forgetting it. The export names a boundary by slug or SSP UUID and lists each
+accepting a write and forgetting it. The export names a boundary by slug or SSP UUID and lists its
+SSP, assessment results, POA&Ms and the component definitions its requirements come from, each
 document with its `sha256`; the mock serves those documents byte for byte at the `href` it gave,
 `/oscal/<file>`, under the same 404 rule. That route is the mock's, not the contract's, which says
 only that `href` is a string. [`docs/testing.md`](testing.md) walks every read endpoint as each
 persona. CI asserts that every golden validates against the schema
 its path declares, and that the contract declares nothing the mock cannot answer.
+
+## The recompute audit
+
+Every answer must recompute from exported OSCAL alone (`docs/09-acceptance.md`). `cmd/recomputeaudit`
+checks that against a running server the way an outside auditor would: as each persona, it reads the
+tree, exports every boundary it can see, downloads each document and checks it against the export's
+`sha256`, then rebuilds the engine from those bytes and asks it every question the server answered:
+tree, heat, every drawn cell, next action, every chain and every export, at today, +7, +14, +30 and
+each SSP's `next-decision-date`. Any difference fails it, byte for byte, and so does a run that
+compared nothing. It is a required check against the image (#19, P2-2).
+
+**"Alone" means the exports of the boundaries a cell depends on.** An inherited control is down when
+its provider's is (`docs/05-projection-engine.md`), so a leveraging boundary's cells depend on its
+provider's documents. A boundary's own export does not carry them, because the provider may be a
+boundary the caller cannot see, and the 404 rule wins. The audit recomputes from the union of the
+exports it can reach (owner decision, 2026-12-04).
+
+The first run found the one input the exports did not carry: component definitions, which key the
+chain of a control that reaches a boundary only through one. The export now lists them.
 
 ## Heat response
 

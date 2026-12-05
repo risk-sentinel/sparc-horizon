@@ -179,7 +179,8 @@ and `blocksAto` is `true`.
 
 ## 4. Export the OSCAL and verify it
 
-The export lists a boundary's SSP, assessment results and POA&M, each with a `sha256`. Name the
+The export lists a boundary's SSP, assessment results, POA&M and the component definitions its
+requirements come from, each with a `sha256`. Name the
 boundary by slug or by its UUID:
 
 ```bash
@@ -191,7 +192,11 @@ curl -s -H "$SO" $B/v1/export/oscal/$PORTAL | jq -r .boundary     # ods-portal
 {"model":"system-security-plan","href":"/oscal/ssp-ods-portal.json"}
 {"model":"assessment-results","href":"/oscal/ar-ods-portal.json"}
 {"model":"plan-of-action-and-milestones","href":"/oscal/poam-ods-portal.json"}
+{"model":"component-definition","href":"/oscal/component-definition-aws-platform.json"}
 ```
+
+The component definition is there because the Portal's AWS Security Hub controls take their
+requirement uuid from it: a chain keyed on it could not be recomputed without it.
 
 Fetch a document and check it against the hash the export gave you:
 
@@ -200,7 +205,7 @@ curl -s -H "$SO" $B/oscal/ar-ods-portal.json | shasum -a 256
 curl -s -H "$SO" $B/v1/export/oscal/ods-portal | jq -r '.documents[1].sha256'
 ```
 
-Both print `c2eb09697f526d43b05ddcfc12fd157f64ad534b06c579debf6c614d640755f9`. Another
+Both print `b9e296ff4c281d065be4e2c8e39cb2754ea0ca938b5cbb74aa017018c46eff1a`. Another
 organization's boundary, or its documents, is the same 404 as everywhere else:
 `curl -s -w ' %{http_code}\n' -H "$SO" $B/v1/export/oscal/bgm-grants`.
 

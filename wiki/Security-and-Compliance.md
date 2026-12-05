@@ -52,6 +52,15 @@ Every suppression in the repository, and why, is listed in the
 [scanner findings audit](https://github.com/risk-sentinel/sparc-horizon/blob/main/docs/security/SCANNER_FINDINGS_AUDIT.md),
 re-measured for each release.
 
+## Answers you can recompute
+
+Every answer Horizon gives must follow from the OSCAL it exports, and from nothing else: no held
+state, no default, no document it read and did not export. On every pull request the image is
+started over the fixtures and over NIST's example set, and an audit downloads every exported
+document, recomputes every heat map, cell, next action and evidence chain from those bytes alone,
+and fails on any difference. You can run it against your own deployment:
+`go run ./cmd/recomputeaudit -url <server>`.
+
 ## The records
 
 | Record | What it holds |

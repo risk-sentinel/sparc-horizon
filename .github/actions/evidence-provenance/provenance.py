@@ -65,7 +65,7 @@ def _confined(path: str) -> str:
 
     Paths here come from workflow inputs. Confining the canonical target under
     CWD sanitizes before any filesystem access (SonarPython S2083), matching
-    tools/dispositions/expand_dispositions.py."""
+    tools/dispositions/baseline_to_register.py."""
     base = os.path.realpath(os.getcwd())
     target = os.path.realpath(path)
     if base != target and os.path.commonpath([base, target]) != base:

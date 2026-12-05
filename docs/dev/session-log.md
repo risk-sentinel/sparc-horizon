@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-05 (#19, P2-3). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-05 (#102). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,22 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-05 — #102 (SCA re-port, Sonar re-sync) — `feature/102_sca_resync`
+
+**In flight:** nothing unpushed once the PR is open. **After the merge**, check the first `main` runs:
+- `SBOM + SCA`: `Scan + reconcile` runs in `sparc-ci-runner` (anonymous pull). Grype and Trivy are labelled and read back, and the emit lands under `<boundary>/<date>/sparc-horizon/sca-source/`. The bucket name appears in no log line.
+- `SonarQube HDF emit`: the `commit` label is the revision SonarCloud analysed. Its line reads `Emitted to <boundary>/…` with no bucket.
+
+**Owner decision, 2026-12-05:** "land 102". The pull-request container jobs stay anonymous (decision of 2026-12-04), so upstream's new `credentials` on `sca-scan.yml`'s container is a `PORT(sparc-horizon)` removal. Upstream converged on two of `sca-emit-source.yml`'s PORT edits (the bucket as a secret, no `continue-on-error`), so those markers are gone.
+
+**Done-when item 1 (`hdf version 3.8.0` in every hdf-using job's log):** the SCA path prints no `hdf version`. Upstream doesn't either, and adding it here would be a new PORT edit. The job runs the same `sparc-ci-runner` digest whose Sonar emit logs `hdf version 3.8.0`. An upstream issue asking `sca-scan.yml` to log it is worth filing, with owner approval.
+
+**Rejected:** keeping `hdf-install` as an unused ported file. Nothing calls it, and the drift check would keep watching it for nothing.
+
+**Upstream, checked 2026-12-05:** container-build-sign `main` at `b03aab16` (#430, #431 merged; #427, #428, #429 closed as completed).
 
 ---
 

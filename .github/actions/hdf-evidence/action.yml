@@ -1,4 +1,4 @@
-# PORTED from risk-sentinel/container-build-sign:.github/actions/hdf-evidence/action.yml at d0b0c3bfc8be.
+# PORTED from risk-sentinel/container-build-sign:.github/actions/hdf-evidence/action.yml at b03aab16faf1.
 # MIT licence: .github/ported/LICENSE-container-build-sign. Provenance, digests and
 # the drift check: .github/ported/PROVENANCE.json, ported-workflow-drift.yml.
 #
@@ -19,9 +19,13 @@ description: >-
 # status into provenance.py, which is what makes a clean scan distinguishable
 # from a broken bridge.
 #
-# Requires `hdf` already on PATH — see the sibling hdf-install action. Kept as a
-# separate action rather than nesting so a workflow converting three files pays
-# the install once.
+# Requires `hdf` and `jq` on PATH: run the job in the sparc-ci-runner image, or
+# install hdf with the sibling hdf-install action first.
+#
+# Labels are READ BACK, not trusted: `hdf label set` exits 0 when it labels
+# nothing (mitre/hdf-libs#671). A document whose labels or external ID did not
+# land is withheld and recorded as convert-failed, never shipped looking
+# labelled. The repository number is always written as `github=` (#427).
 #
 # On format choice: prefer the scanner's NATIVE source (grype, trivy, kics,
 # semgrep, checkov). Interchange formats drop what compliance needs, measured in
@@ -54,6 +58,15 @@ inputs:
     description: 'Append the summary table to $GITHUB_STEP_SUMMARY'
     required: false
     default: 'true'
+  require_target:
+    description: >-
+      'true' withholds a document that has no target to carry its labels
+      (status convert-failed). 'false' ships it unlabelled with a warning:
+      today's KICS and SARIF conversions have no target (#343), and their lanes
+      must not go dark on a pin bump. Labels on a document WITH a target are
+      always read back, whatever this says.
+    required: false
+    default: 'false'
 
 outputs:
   status:
@@ -82,6 +95,7 @@ runs:
         IN_FILE: ${{ inputs.input }}
         OUT_FILE: ${{ inputs.output }}
         RAW_LABELS: ${{ inputs.labels }}
+        REQUIRE_TARGET: ${{ inputs.require_target }}
       run: |
         # No `set -e`: every failure path here is reported through `status`.
         set -uo pipefail
@@ -118,19 +132,50 @@ runs:
           labels+=("${pair}")
         done <<< "${RAW_LABELS}"
 
-        if [ ${#labels[@]} -gt 0 ]; then
-          if hdf label set "${OUT_FILE}" "${labels[@]}" -o "${OUT_FILE}.lbl"; then
-            mv "${OUT_FILE}.lbl" "${OUT_FILE}"
-          else
-            echo "::warning::hdf label set failed for ${OUT_FILE} — the OHDF is unlabeled"
-          fi
-        fi
-
-        if ! hdf validate "${OUT_FILE}" -q; then
-          echo "::warning::hdf validate failed for ${OUT_FILE}"
+        # Withholding is the failure mode, not a failed job: an unlabelled
+        # document must not ship looking labelled, and evidence is never a gate.
+        withhold() {
+          echo "::warning::$1 — ${OUT_FILE} withheld"
+          rm -f "${OUT_FILE}" "${OUT_FILE}.lbl"
           emit convert-failed
           exit 0
+        }
+
+        # The repository NUMBER as an external ID: a key into GitHub that
+        # survives a rename, where the repo label does not (#423, #427).
+        ext=()
+        if [[ -n "${GITHUB_REPOSITORY_ID:-}" ]]; then ext=("github=${GITHUB_REPOSITORY_ID}"); fi
+
+        targets="$(jq '(.components // []) | length' "${OUT_FILE}" 2>/dev/null || echo 0)"
+        if [[ "${targets}" -eq 0 ]]; then
+          # `hdf label set` exits 0 here and writes nothing (mitre/hdf-libs#671).
+          if [[ "${REQUIRE_TARGET}" == "true" ]]; then
+            withhold "${FROM_FMT} output has no target to carry its labels"
+          fi
+          echo "::warning::${FROM_FMT} output has no target, so its labels cannot be recorded; shipping it unlabelled (#343)"
+        elif [ $(( ${#labels[@]} + ${#ext[@]} )) -gt 0 ]; then
+          ext_flags=()
+          for e in "${ext[@]}"; do ext_flags+=(--external-id "$e"); done
+          hdf label set "${OUT_FILE}" "${labels[@]}" "${ext_flags[@]}" -o "${OUT_FILE}.lbl" \
+            || withhold "hdf label set failed"
+          mv "${OUT_FILE}.lbl" "${OUT_FILE}"
+          # `hdf label set`'s exit status proves nothing (mitre/hdf-libs#671):
+          # read the document back and require every key, with the value set,
+          # on every target.
+          shown="$(hdf label show --json "${OUT_FILE}")"
+          check() {  # field key=value
+            local field="$1" pair="$2"
+            local key="${pair%%=*}" value="${pair#*=}"
+            jq -e --arg f "$field" --arg k "$key" --arg v "$value" \
+              'length > 0 and all(.[]; (.[$f][$k] // "") == $v)' <<<"${shown}" >/dev/null \
+              || withhold "${field} ${key} is absent or wrong after labelling"
+          }
+          for kv in "${labels[@]}"; do check labels "$kv"; done
+          for kv in "${ext[@]}"; do check externalIds "$kv"; done
         fi
+
+        # --type results: untyped, validate accepts ANY valid HDF document type.
+        hdf validate "${OUT_FILE}" --type results -q || withhold "hdf validate --type results failed"
 
         hdf label show "${OUT_FILE}" || true
         echo "hdf=${OUT_FILE}" >> "$GITHUB_OUTPUT"

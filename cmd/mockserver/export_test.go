@@ -72,15 +72,28 @@ func TestExportLinksResolveAndVerify(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 		t.Fatalf("export: %v", err)
 	}
-	models := []string{"system-security-plan", "assessment-results", "plan-of-action-and-milestones"}
+	// The component definition is there because the Portal's off-axis
+	// controls key their chain on it; without it they do not recompute (#19,
+	// P2-2).
+	models := []string{"system-security-plan", "assessment-results", "plan-of-action-and-milestones", "component-definition"}
 	if len(body.Documents) != len(models) {
-		t.Fatalf("export lists %d documents, want %d (SSP, AR, POA&M)", len(body.Documents), len(models))
+		t.Fatalf("export lists %d documents, want %d (SSP, AR, POA&M, component definition)", len(body.Documents), len(models))
 	}
 	for i, d := range body.Documents {
 		if d.Model != models[i] {
 			t.Errorf("document %d is %s, want %s: the order is part of the response", i, d.Model, models[i])
 		}
-		checkLinkedDocument(t, h, so.ID, iso.ID, d.Href, d.SHA256)
+		// A component definition is shared: it is served to a caller who
+		// can see any boundary that uses it, which the other organization's
+		// Grants does. Everything else is the Portal's alone.
+		other := iso.ID
+		if d.Model == "component-definition" {
+			other = ""
+			if !exports(t, h, iso.ID, d.Href) {
+				t.Errorf("%s is served to %s, whose export does not list it", d.Href, iso.ID)
+			}
+		}
+		checkLinkedDocument(t, h, so.ID, other, d.Href, d.SHA256)
 	}
 
 	for _, p := range []string{
@@ -118,7 +131,34 @@ func checkLinkedDocument(t *testing.T, h http.Handler, owner, other, href, liste
 	if err != nil || string(want) != got.Body.String() {
 		t.Errorf("%s is not served byte for byte from the fixture (%v)", href, err)
 	}
+	if other == "" {
+		return
+	}
 	if w := get(t, h, other, href); w.Code != http.StatusNotFound {
 		t.Errorf("%s returned %d to another organization, want 404", href, w.Code)
 	}
+}
+
+// exports reports whether any boundary the persona can see lists the href.
+func exports(t *testing.T, h http.Handler, persona, href string) bool {
+	t.Helper()
+	var personas []struct {
+		ID       string `json:"id"`
+		NodeUUID string `json:"node-uuid"`
+	}
+	_ = json.Unmarshal(get(t, h, persona, "/mock/personas").Body.Bytes(), &personas)
+	node := ""
+	for _, x := range personas {
+		if x.ID == persona {
+			node = x.NodeUUID
+		}
+	}
+	var body exportBody
+	_ = json.Unmarshal(get(t, h, persona, "/v1/export/oscal/"+node).Body.Bytes(), &body)
+	for _, d := range body.Documents {
+		if d.Href == href {
+			return true
+		}
+	}
+	return false
 }

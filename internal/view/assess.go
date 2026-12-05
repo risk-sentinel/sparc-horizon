@@ -47,6 +47,9 @@ type assessment struct {
 	providers []*assessment
 	// evidence is what this state was computed from (TM-3).
 	evidence []project.Evidence
+	// cdef is the component definition the requirement came from, when it
+	// did not come from the SSP.
+	cdef *Document
 }
 
 // maxInheritance bounds how many providers deep a state is followed. A
@@ -134,7 +137,7 @@ func familyOf(controlID string) string {
 type assessor struct {
 	b        *boundary
 	set      *Set
-	cdefReqs map[string]string // normal control id -> component-definition requirement uuid
+	cdefReqs map[string]cdefReq // normal control id -> component-definition requirement
 	byKey    map[string]*assessment
 	order    []string
 }
@@ -321,6 +324,11 @@ func (as *assessor) poams() {
 	}
 }
 
+// NIST: CA-5
+// An open milestone is a commitment with a date, so a projection past that
+// date that still finds it open reads the control as down: the POA&M is
+// evidence about the future, not a note beside the past.
+//
 // openMilestone is the earliest milestone still open across the risks a
 // POA&M item names, or nil. A milestone is open while its risk is still open
 // (project.RiskStillOpen) and its remediation is not `completed`. Its date is
@@ -439,7 +447,8 @@ func (as *assessor) sspFacts() {
 			continue
 		}
 		if req, ok := as.cdefReqs[normal(a.controlID)]; ok {
-			a.requirement = req
+			a.requirement = req.uuid
+			a.cdef = req.doc
 			continue
 		}
 		a.requirement = a.finding

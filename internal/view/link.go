@@ -20,6 +20,10 @@ type boundary struct {
 	fips  string
 	ars   []*Document
 	poams []*Document
+	// cdefs are the component definitions this boundary's assessments take
+	// a requirement from. They are exported with it, because a chain keyed
+	// on one does not recompute without it (#19, P2-2).
+	cdefs []*Document
 }
 
 // id is the boundary's node id. It is the tree's, not the SSP document's

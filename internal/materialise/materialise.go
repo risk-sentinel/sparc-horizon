@@ -95,7 +95,9 @@ func New(v *view.View, store Store, opts Options) *Materialiser {
 		opts.Engine = schemaVersion + " " + i.Version + "+" + i.Commit
 	}
 	if opts.Log == nil {
-		opts.Log = func(string, ...any) {}
+		opts.Log = func(string, ...any) {
+			// No logger: a store failure is still answered live, just not reported.
+		}
 	}
 	return &Materialiser{view: v, seq: opts.Seq, store: store, opts: opts}
 }

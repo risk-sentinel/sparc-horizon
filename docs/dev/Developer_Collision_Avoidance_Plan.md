@@ -4,7 +4,9 @@ Companion to [`Implementation_plan.md`](Implementation_plan.md). Maps work to ex
 files and domains, defines branching rules, and documents file-touch hot spots so
 work can parallelize without collisions.
 
-**Last updated:** 2026-12-04 (#19, P2-2: **`internal/audit` and `cmd/recomputeaudit` are new, and `view.exportDocs` is now a contract surface.** Anything the engine reads must be exported, or the required `Recompute audit` checks fail. A new input (the KSI axis's mapping documents in P2-5, for one) is added to `exportDocs` in the same PR. `cmd/mockserver/audit_test.go` runs the same audit in `go test`.)
+**Last updated:** 2026-12-04 (#102: **`.github/workflows/sonarqube-hdf-emit.yml` is container-build-sign's canonical copy, kept by its tool.** Edit only its values block. Anything else is drift that `tools/sonar_emit check` reports, and the fix belongs in the template upstream. Re-sync with `python3 <container-build-sign>/tools/sonar_emit/sonar_emit.py sync .github/workflows/sonarqube-hdf-emit.yml`.)
+
+**Previously:** 2026-12-04 (#19, P2-2: **`internal/audit` and `cmd/recomputeaudit` are new, and `view.exportDocs` is now a contract surface.** Anything the engine reads must be exported, or the required `Recompute audit` checks fail. A new input (the KSI axis's mapping documents in P2-5, for one) is added to `exportDocs` in the same PR. `cmd/mockserver/audit_test.go` runs the same audit in `go test`.)
 
 **Previously:** 2026-12-04 (#19, P2-1: **`internal/view` becomes P2's hot path.** `assess.go`, `heat.go` and `view.go` now carry the engine's inputs (milestones, risk status, inheritance joined across boundaries) and `engine_test.go` their table tests, so every P2 slice before P2-4 touches them. A change there that moves cell state regenerates `fixtures/api/` (`go run ./cmd/genfixtures`) and, where `docs/testing.md` prints that output, the tester guide in the same PR.)
 

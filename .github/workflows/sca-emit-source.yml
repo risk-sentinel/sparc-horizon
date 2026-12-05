@@ -1,4 +1,4 @@
-# PORTED from risk-sentinel/container-build-sign:.github/workflows/sca-emit-source.yml at d0b0c3bfc8be.
+# PORTED from risk-sentinel/container-build-sign:.github/workflows/sca-emit-source.yml at b03aab16faf1.
 # MIT licence: .github/ported/LICENSE-container-build-sign. Provenance, digests and
 # the drift check: .github/ported/PROVENANCE.json, ported-workflow-drift.yml.
 #
@@ -40,6 +40,7 @@ name: Emit source-SCA evidence to S3
 #     secrets:
 #       S3_EMIT_ROLE_ARN: ${{ secrets.SCA_EMIT_ROLE_ARN }}
 #       AWS_REGION: ${{ secrets.AWS_REGION }}
+#       COMPLIANCE_S3_BUCKET: ${{ secrets.COMPLIANCE_S3_BUCKET }}
 
 on:
   workflow_call:
@@ -85,12 +86,11 @@ on:
       AWS_REGION:
         description: 'Region for the OIDC assume'
         required: false
-      # PORT(sparc-horizon): the bucket arrives as a secret instead of an input
-      # defaulted to its name. This repository is public and carries no resource
-      # identifiers (docs/dev/issue_rules.md); dev-sec-ops-baseline's
-      # secret-scan-hdf.yml takes it the same way, as COMPLIANCE_S3_BUCKET.
       COMPLIANCE_S3_BUCKET:
-        description: 'Evidence bucket. Required when a role is supplied and emit=true.'
+        description: >-
+          The evidence bucket. A secret, not an input, so the name is masked in
+          every log line, the "upload:" lines included (#429). Required once a
+          role is supplied; absent then, the emit fails rather than guess.
         required: false
 
 permissions:
@@ -181,10 +181,7 @@ jobs:
       - name: Configure AWS credentials (OIDC)
         id: aws
         if: ${{ inputs.emit && steps.preflight.outputs.have_role == 'true' }}
-        # PORT(sparc-horizon): no continue-on-error, so a role that cannot be assumed
-        # fails the run instead of skipping the emit green (TM-7). Upstream
-        # container-build-sign#417; drop this marker when it is re-ported.
-        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ secrets.S3_EMIT_ROLE_ARN }}
           aws-region: ${{ secrets.AWS_REGION }}
@@ -193,12 +190,16 @@ jobs:
         id: emit
         if: ${{ inputs.emit && steps.preflight.outputs.have_role == 'true' && steps.aws.outcome == 'success' }}
         env:
-          BUCKET: ${{ secrets.COMPLIANCE_S3_BUCKET }}  # PORT(sparc-horizon): was inputs.bucket
+          BUCKET: ${{ secrets.COMPLIANCE_S3_BUCKET }}
           BOUNDARY: ${{ inputs.boundary }}
           REPO_SLUG: ${{ inputs.repo_slug }}
           PREFIX: ${{ inputs.evidence_prefix }}
         run: |
           set -eo pipefail
+          if [ -z "${BUCKET:-}" ]; then
+            echo "::error::COMPLIANCE_S3_BUCKET is not set, but the emit role assumed. Pass the org secret; there is no default bucket."
+            exit 1
+          fi
           DATE=$(date -u +%F)
           cd evidence
           for slot in "${DATE}" latest; do
@@ -234,7 +235,8 @@ jobs:
             echo "::warning::no bom.cdx.json in the evidence artifact —" \
                  "this lane contributes nothing to the org SCA rollup (#312)"
           fi
-          echo "Emitted to s3://${BUCKET}/${BOUNDARY}/{${DATE},latest}/${REPO_SLUG}/${PREFIX}/"
+          # The bucket stays out of this line: a public caller's log is world-readable (#429).
+          echo "Emitted to ${BOUNDARY}/{${DATE},latest}/${REPO_SLUG}/${PREFIX}/"
 
       # Ported from sca-emit-images.yml (#194), including the earlier-step branch
       # added in e4da584. Reads steps.emit.outcome and never HeadObject: the emit

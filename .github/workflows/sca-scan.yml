@@ -1,4 +1,4 @@
-# PORTED from risk-sentinel/container-build-sign:.github/workflows/sca-scan.yml at d0b0c3bfc8be.
+# PORTED from risk-sentinel/container-build-sign:.github/workflows/sca-scan.yml at b03aab16faf1.
 # MIT licence: .github/ported/LICENSE-container-build-sign. Provenance, digests and
 # the drift check: .github/ported/PROVENANCE.json, ported-workflow-drift.yml.
 #
@@ -34,9 +34,8 @@ env:
   # sbom-action without bumping this breaks the lane three jobs downstream (#265).
   # The decode assertion in the scan step is what makes that coupling visible.
   GRYPE_VERSION: v0.118.0
-  # Keep in sync with build-sign-publish.yml / sca-emit-images.yml /
-  # sonarqube-hdf.yml. Used only by the HDF evidence steps below (#204).
-  HDF_CLI_VERSION: v3.8.0
+  # hdf is NOT pinned here: the job runs in the sparc-ci-runner image, which
+  # carries it, so the version moves with that image pin (#378, #427).
 
 on:
   workflow_call:
@@ -77,6 +76,13 @@ on:
         description: 'Override for the scan_path label on the emitted OHDF. Empty falls back to source_path. Set it when one repo calls this workflow for several subtrees.'
         type: string
         default: ''
+    secrets:
+      DOCKERHUB_USERNAME:
+        description: 'Optional: authenticates the sparc-ci-runner image pull. Unset = anonymous (the image is public).'
+        required: false
+      DOCKERHUB_TOKEN:
+        description: 'Optional: see DOCKERHUB_USERNAME.'
+        required: false
     outputs:
       gating_findings_count:
         description: 'Number of findings at/above severity_gate after allow-list reconciliation'
@@ -99,6 +105,15 @@ jobs:
   scan:
     name: Scan + reconcile
     runs-on: ubuntu-latest
+    # The sparc-ci-runner image carries hdf, jq and Python, so the evidence steps
+    # download nothing (#427). Grype and Trivy still arrive through their
+    # actions. Keep this digest in step with templates/sonarqube-hdf-emit/pin.env.
+    container:
+      image: risksentinel/sparc-ci-runner@sha256:696b62cd851554b91d4ffd592f14add83f4346a2d053574cbc0a8ec955f33935  # v0.12.0
+      # PORT(sparc-horizon): no `credentials`. This job runs on pull requests, and
+      # a fork PR receives no secrets: empty container credentials fail the job
+      # before it starts (#148). The pull is anonymous; the image is public.
+      # Owner decision 2026-12-05 (#102).
     outputs:
       gating_findings_count: ${{ steps.reconcile.outputs.count }}
       summary_path: ${{ steps.reconcile.outputs.summary_path }}
@@ -457,21 +472,18 @@ jobs:
           if [ -f trivy-fs-evidence.json ]; then cp trivy-fs-evidence.json sca-reports/; fi
           ls -la sca-reports/
 
-      - name: Install hdf-cli (pinned, checksum-verified)
-        if: always() && inputs.emit_evidence
-        uses: ./.github/actions/hdf-install  # PORT(sparc-horizon): local copy; upstream pins @a07c7da (#208)
-        with:
-          version: ${{ env.HDF_CLI_VERSION }}
-
       - name: Grype results → labeled OHDF
         id: hdf_grype
         if: always() && inputs.emit_evidence
-        uses: ./.github/actions/hdf-evidence  # PORT(sparc-horizon): local copy; upstream pins @a07c7da (#208)
+        uses: ./.github/actions/hdf-evidence  # PORT(sparc-horizon): local copy; upstream pins @3f119b20 (#429)
         with:
           from: grype
           input: sca-reports/grype-results.json
           output: hdf/grype-source-hdf.json
           label: 'Grype (source dependencies)'
+          # grype and trivy always produce a target, even on a clean scan, so a
+          # document without one is a broken conversion: withhold it (#429).
+          require_target: 'true'
           # #141 locked vocabulary: the common core, plus scan_path so a monorepo
           # caller's N otherwise-identical HDFs can be told apart, plus
           # sbom_artifact because for Grype the scanned asset IS the SBOM, not the
@@ -488,12 +500,15 @@ jobs:
       - name: Trivy JSON → labeled OHDF
         id: hdf_trivy
         if: always() && inputs.emit_evidence && inputs.secondary_signal
-        uses: ./.github/actions/hdf-evidence  # PORT(sparc-horizon): local copy; upstream pins @a07c7da (#208)
+        uses: ./.github/actions/hdf-evidence  # PORT(sparc-horizon): local copy; upstream pins @3f119b20 (#429)
         with:
           from: trivy
           input: sca-reports/trivy-fs-evidence.json
           output: hdf/trivy-fs-hdf.json
           label: 'Trivy fs (source tree)'
+          # grype and trivy always produce a target, even on a clean scan, so a
+          # document without one is a broken conversion: withhold it (#429).
+          require_target: 'true'
           labels: |
             repo=${{ github.repository }}
             commit=${{ github.sha }}
@@ -512,7 +527,7 @@ jobs:
       - name: Write the provenance record
         id: evidence
         if: always() && inputs.emit_evidence
-        uses: ./.github/actions/evidence-provenance  # PORT(sparc-horizon): local copy; upstream pins @a07c7da (#208)
+        uses: ./.github/actions/evidence-provenance  # PORT(sparc-horizon): local copy; upstream pins @3f119b20 (#429)
         with:
           lane: sca-source
           output: provenance.json

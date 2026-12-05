@@ -334,6 +334,11 @@ type Result struct {
 	Body []byte
 	// Unchanged is true when SPARC answered 304 and Body came from the cache.
 	Unchanged bool
+	// URI is the export URL the bytes were requested from. It carries no
+	// credential: the token goes in a header.
+	URI string
+	// ETag is SPARC's validator for Body, as SPARC sent it, or empty.
+	ETag string
 }
 
 // Export fetches a document's validated OSCAL JSON. With a cache it sends the
@@ -362,7 +367,7 @@ func (c *Client) Export(ctx context.Context, d Document) (Result, error) {
 		if cached == nil {
 			return Result{}, fmt.Errorf("%w: 304 without a cached copy", ErrStatus)
 		}
-		return Result{Body: cached.Body, Unchanged: true}, nil
+		return Result{Body: cached.Body, Unchanged: true, URI: u, ETag: cached.ETag}, nil
 	}
 	if err != nil {
 		return Result{}, fmt.Errorf("%s %s: %w", d.Kind, key, err)
@@ -375,7 +380,7 @@ func (c *Client) Export(ctx context.Context, d Document) (Result, error) {
 			return Result{}, err
 		}
 	}
-	return Result{Body: body}, nil
+	return Result{Body: body, URI: u, ETag: newTag}, nil
 }
 
 // validator is the If-None-Match value for a stored ETag. A compressing proxy

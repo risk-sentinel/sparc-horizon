@@ -71,3 +71,27 @@ func TestFlagsRequireEverythingAndRefuseHTTP(t *testing.T) {
 		t.Errorf("-h exited %d", code)
 	}
 }
+
+// A ledger that is not one, or whose chain does not verify, stops the run
+// before anything is fetched: appending to it would extend a record nobody
+// can trust.
+func TestABadLedgerStopsTheRunBeforeAnyFetch(t *testing.T) {
+	dir := t.TempDir()
+	tok := filepath.Join(dir, "token")
+	if err := os.WriteFile(tok, []byte("sparc_abc"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	led := filepath.Join(dir, "ledger.db")
+	if err := os.WriteFile(led, []byte("not a database, and long enough to be read as one"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var log bytes.Buffer
+	args := []string{"-url", "https://s.invalid", "-token-file", tok, "-out", filepath.Join(dir, "o"),
+		"-cache", filepath.Join(dir, "c"), "-ledger", led}
+	if code := run(context.Background(), args, &log, &log); code != 2 || !strings.Contains(log.String(), "ledger") {
+		t.Errorf("exit %d: %s", code, log.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "o")); !os.IsNotExist(err) {
+		t.Errorf("the run wrote to the output folder: %v", err)
+	}
+}

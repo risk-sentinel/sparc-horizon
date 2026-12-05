@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-04 (#102). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-05 (#19, P2-3). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,24 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-05 — #19 (P2-3, the ledger) — `feature/19_ledger`
+
+**In flight:** nothing unpushed once the PR is open. **After the merge:** nothing runs the ledger in CI beyond `go test`; the first real run is an operator's `sparcpull -ledger`. Its last line should read `ledger <id> at entry N, head <hash>`.
+
+**Owner decisions, 2026-12-05:** the anchor goes through SPARC (sparc#1435), not into the bucket from Horizon. Document bytes are referenced by digest, not stored in the ledger, the way OSCAL back-matter references a resource. Replay of history needs sparc#1434, because the same document UUID can render to different bytes. In-house JCS. `sparcpull -ledger` now. The owner will get sparc#1434 and #1435 prioritised. sparc-iac#894 was corrected by comment.
+
+**Rejected:**
+- A `blobs` table holding every document's bytes. The owner chose references, and SPARC already versions content (#680, #686) through ActiveStorage, which works on any cloud.
+- Horizon writing the head to S3. It would put a cloud SDK in the service.
+- `gowebpki/jcs`. The ledger needs only integers, strings, booleans, arrays and objects, and refusing fractions keeps the in-house code small enough to check by reading.
+- `go build -o /dev/null` in the TM-2 test. gosec G204 flags it; `go vet` with literal arguments type-checks the same way.
+
+**Attribution rule chosen here:** grant changes are attributed against what the ledger last recorded, not against the folder. A new ledger over an existing folder records every grant as added, although the log reports none. A folder copy whose digest is not the ledger's refuses, rather than guessing.
+
+**Upstream, checked 2026-12-05:** sparc `main` at `e82b555a`. Evidence artifacts are versioned at `/api/v1/artifacts/versions/:uuid` (#680), but document exports are rendered per request, which is what sparc#1434 asks to change.
 
 ---
 

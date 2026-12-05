@@ -3,8 +3,8 @@
     "uuid": "4168538e-48cd-41c5-b265-d0bf57bbc24e",
     "metadata": {
       "title": "SPARC Horizon",
-      "last-modified": "2026-12-04T00:00:00Z",
-      "version": "0.3.9",
+      "last-modified": "2026-12-05T00:00:00Z",
+      "version": "0.3.10",
       "oscal-version": "1.2.3",
       "roles": [
         {
@@ -754,21 +754,25 @@
           {
             "uuid": "cb2fc46a-5b3a-5515-8168-f000b1f5ff8a",
             "source": "#632cc513-289a-5a22-91e6-f4faea7283a8",
-            "description": "Audit, integrity and continuous monitoring. Designed, not built.",
+            "description": "Audit, integrity and continuous monitoring. The ledger is built in part (#19, P2-3): documents received and removed, and role grant changes, recorded by sparcpull -ledger. Attestations (P4) and decisions (P5) are not recorded yet.",
             "implemented-requirements": [
               {
                 "uuid": "06417ec3-ac8e-59ce-9aa9-87f9b711b185",
                 "control-id": "au-2",
-                "description": "The ledger is append-only and records each decision, its inputs and its actor. Materialised projections are rebuildable from it.",
+                "description": "The ledger records each document Horizon takes in, each one SPARC stops listing, and each role grant added, removed or repointed, the grant as its own entry apart from the content edit that carried it (TM-1). Partial: attestations and AO decisions are not recorded yet, and no actor is recorded because no one signs in yet.",
                 "props": [
                   {
                     "name": "implementation-status",
-                    "value": "planned"
+                    "value": "partial"
                   }
                 ],
                 "links": [
                   {
                     "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/docs/05-projection-engine.md",
+                    "rel": "reference"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/tree/main/internal/ledger",
                     "rel": "reference"
                   }
                 ]
@@ -776,16 +780,20 @@
               {
                 "uuid": "fc5206ef-7b8b-5aa3-9975-ea075f739ebc",
                 "control-id": "au-3",
-                "description": "Ledger entries carry the content required to reconstruct what happened, which is the same content the projection reads.",
+                "description": "Each entry carries its type, its time, its place in the chain, and what the projection reads: a document's path, kind, SPARC id, document UUID, export URI, ETag, size and SHA-256 over the bytes as received; a grant's role, party, component and operation. Partial: the actor is not recorded yet.",
                 "props": [
                   {
                     "name": "implementation-status",
-                    "value": "planned"
+                    "value": "partial"
                   }
                 ],
                 "links": [
                   {
                     "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/docs/05-projection-engine.md",
+                    "rel": "reference"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/tree/main/internal/ledger",
                     "rel": "reference"
                   }
                 ]
@@ -793,16 +801,20 @@
               {
                 "uuid": "77e65e78-ace4-5bca-9b7d-a9696dad7883",
                 "control-id": "au-9",
-                "description": "The ledger is hash-chained and exports carry the chain head, so a truncated or edited export is detectable by recomputation rather than by trust.",
+                "description": "Append-only twice: the API has no update or delete path, and SQLite triggers refuse an UPDATE, a DELETE, or an INSERT that does not continue the chain. Each entry's hash is SHA-256 over its RFC 8785 (JCS) form, which includes the previous hash; Verify recomputes every link, and Open refuses to append to a ledger that fails it. Partial: whoever holds the file can rewrite the chain consistently (TM-4) until the head is anchored through SPARC (risk-sentinel/sparc#1435).",
                 "props": [
                   {
                     "name": "implementation-status",
-                    "value": "planned"
+                    "value": "partial"
                   }
                 ],
                 "links": [
                   {
                     "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/docs/05-projection-engine.md",
+                    "rel": "reference"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/tree/main/internal/ledger",
                     "rel": "reference"
                   }
                 ]
@@ -840,10 +852,32 @@
                     "rel": "reference"
                   }
                 ]
+              },
+              {
+                "uuid": "094e5182-4054-5ee0-bf2a-89600178c9cf",
+                "control-id": "si-7",
+                "description": "The ledger references each received document by the SHA-256 of its bytes as received, never a re-serialisation (TM-9), and refuses to attribute a change against a copy whose digest is not the one it last recorded. Partial: SPARC renders exports on request, so an earlier revision's bytes cannot be fetched again; replay of history needs risk-sentinel/sparc#1434.",
+                "props": [
+                  {
+                    "name": "implementation-status",
+                    "value": "partial"
+                  }
+                ],
+                "links": [
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/docs/05-projection-engine.md",
+                    "rel": "reference"
+                  },
+                  {
+                    "href": "https://github.com/risk-sentinel/sparc-horizon/blob/main/internal/sparc/record.go",
+                    "rel": "reference"
+                  }
+                ]
               }
             ]
           }
-        ]
+        ],
+        "remarks": "Configuration: sparcpull -ledger <file>; the file is created owner-only. The ledger runs with no anchor configured, and TM-4 stays open until a head has been anchored through SPARC (risk-sentinel/sparc#1435) and read back. Replay of history needs SPARC to keep each export revision's bytes (risk-sentinel/sparc#1434)."
       },
       {
         "uuid": "ec79208a-0e55-581f-8aba-b9e1936ec485",
@@ -985,7 +1019,7 @@
             ]
           }
         ],
-        "remarks": "Isolation is asserted in the design as a security property. Until the threat model shows the enforcing mechanism, this component's claim is an intention."
+        "remarks": "Isolation is asserted in the design as a security property. The enforcing mechanism exists in internal/ledger (P2-3, TM-2): an overlay is handed a ledger.Reader, which has no method that writes, and TestAReaderCannotWrite requires a program that tries to fail to compile. The overlay itself is P7, so this component stays planned."
       },
       {
         "uuid": "4a9eccaa-2f90-508f-ac65-c93d0fdb06cb",
@@ -1003,7 +1037,7 @@
             "rel": "reference"
           }
         ],
-        "remarks": "Operating in the prototype through cmd/mockserver, which computes every response live; cmd/horizon carries it when it exists. Materialisation and the ledger are the Append-only hash-chained ledger component's, still planned.",
+        "remarks": "Operating in the prototype through cmd/mockserver, which computes every response live; cmd/horizon carries it when it exists. The ledger is the Append-only hash-chained ledger component's, built in part (P2-3); materialisation is P2-4.",
         "control-implementations": [
           {
             "uuid": "d4366646-ee26-5ba9-80ea-3e00eab4ed48",

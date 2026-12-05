@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to
 [`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
 cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-05 (#102). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-05 (#19, P2-4a). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,16 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-05 — #19 (P2-4a, materialisation) — `feature/19_materialise`
+
+**In flight:** nothing unpushed once the PR is open. **Next is P2-4b:** `cmd/horizon` (`serve`, `rebuild`, `ingest -dir`, `mock`), the image entrypoint, the ledger head on exports and as a header, and a third `Recompute audit` matrix entry. All owner-approved on #19 (comment 7431854284).
+
+**Design choice made here:** invalidation is by **dependency digest**, not by walking edges. Each stored answer is keyed by the SHA-256 over its node's dependency documents (`view.Dependencies`: the exports of the boundaries under the node, plus everything they inherit from). The rejected alternative was an explicit graph of ancestry and inheritance edges kept beside the engine. It would need updating whenever the engine learns a new input, and it would go stale silently. Assessment plans are not dependencies: they only place an assessment-results document, and placement shows up as a change to the export list.
+
+**Owner question, answered on 2026-12-05 (not yet decided):** does Horizon mirror SPARC's authentication methods? The answer given was no. Horizon binds roles through party `external-ids`, and SPARC exports only OIDC subjects (sparc#1422). PIV would need SPARC to export a PIV identity. Local, LDAP, GitHub and GitLab are left out by design. The decision is pending with the owner.
 
 ---
 

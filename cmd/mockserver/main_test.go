@@ -30,8 +30,8 @@ func testServer(t *testing.T) (*server, http.Handler) {
 	if err != nil {
 		t.Fatalf("newServer: %v — run `go run ./cmd/genfixtures`", err)
 	}
-	if len(s.personas) < 3 {
-		t.Fatalf("%d personas; the fixtures should carry an AO, an SO and an ISO", len(s.personas))
+	if len(s.Personas) < 3 {
+		t.Fatalf("%d personas; the fixtures should carry an AO, an SO and an ISO", len(s.Personas))
 	}
 	return s, s.routes()
 }
@@ -53,8 +53,8 @@ func get(t *testing.T, h http.Handler, persona, path string) *httptest.ResponseR
 func TestUnseenNodeAndAbsentNodeAreIndistinguishable(t *testing.T) {
 	s, h := testServer(t)
 
-	caller := s.personas[1]                          // SO at a boundary
-	foreign := s.personas[2].NodeUUID                // a different organization
+	caller := s.Personas[1]                          // SO at a boundary
+	foreign := s.Personas[2].NodeUUID                // a different organization
 	absent := "00000000-0000-5000-8000-000000000000" // never existed
 
 	// Premise, asserted rather than assumed: if these two personas overlapped,
@@ -82,7 +82,7 @@ func TestUnseenNodeAndAbsentNodeAreIndistinguishable(t *testing.T) {
 func TestCallerSeesTheirOwnTree(t *testing.T) {
 	s, h := testServer(t)
 
-	for _, p := range s.personas {
+	for _, p := range s.Personas {
 		w := get(t, h, p.ID, "/v1/tree")
 		if w.Code != http.StatusOK {
 			t.Errorf("%s: tree returned %d", p.ID, w.Code)
@@ -117,7 +117,7 @@ func TestCallerSeesTheirOwnTree(t *testing.T) {
 // way a node is.
 func TestChainFollowsTheSameRule(t *testing.T) {
 	s, h := testServer(t)
-	caller := s.personas[1]
+	caller := s.Personas[1]
 
 	var mine, theirs string
 	entries, err := os.ReadDir("../../fixtures/api/chain")
@@ -159,7 +159,7 @@ func TestWriteEndpointsRefuseRatherThanPretend(t *testing.T) {
 
 	for _, path := range []string{"/v1/attestations", "/v1/decisions", "/v1/whatif"} {
 		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, nil)
-		r.Header.Set(personaHeader, s.personas[0].ID)
+		r.Header.Set(personaHeader, s.Personas[0].ID)
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 
@@ -183,7 +183,7 @@ func TestPersonaSelection(t *testing.T) {
 
 func TestCellAndExport(t *testing.T) {
 	s, h := testServer(t)
-	caller := s.personas[0]
+	caller := s.Personas[0]
 
 	var heat struct {
 		Columns []string `json:"columns"`
@@ -220,7 +220,7 @@ func TestCellAndExport(t *testing.T) {
 func TestTreeIsComputedAndStillMatchesTheGolden(t *testing.T) {
 	s, h := testServer(t)
 
-	for _, p := range s.personas {
+	for _, p := range s.Personas {
 		t.Run(p.ID, func(t *testing.T) { checkTreeGolden(t, h, p.ID) })
 	}
 }
@@ -369,7 +369,7 @@ func TestStaticIsOptionalAndNeverShadowsTheAPI(t *testing.T) {
 		t.Fatalf("/ without -static: %d, want 404", w.Code)
 	}
 
-	s.static = os.DirFS("../../demo")
+	s.Static = os.DirFS("../../demo")
 	h = s.routes()
 
 	w := get(t, h, "", "/")
@@ -403,8 +403,8 @@ func TestStaticIsOptionalAndNeverShadowsTheAPI(t *testing.T) {
 // demos', which need inline code, never reaches `/`.
 func TestEachSurfaceCarriesItsOwnPolicy(t *testing.T) {
 	s, _ := testServer(t)
-	s.static = os.DirFS("../../demo")
-	s.demo = os.DirFS("../../demo")
+	s.Static = os.DirFS("../../demo")
+	s.Demo = os.DirFS("../../demo")
 	h := s.routes()
 
 	for _, c := range []struct{ path, want string }{
@@ -468,8 +468,8 @@ func TestPersonaListMatchesTheAuthorizedCallers(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("/mock/personas: %d", w.Code)
 	}
-	if got := w.Header().Get(contentType); got != mediaJSON {
-		t.Errorf("Content-Type %q, want %s", got, mediaJSON)
+	if got := w.Header().Get("Content-Type"); got != "application/json" {
+		t.Errorf("Content-Type %q, want application/json", got)
 	}
 	var got []struct {
 		ID       string `json:"id"`
@@ -479,12 +479,12 @@ func TestPersonaListMatchesTheAuthorizedCallers(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != len(s.personas) {
-		t.Fatalf("%d personas listed, want %d", len(got), len(s.personas))
+	if len(got) != len(s.Personas) {
+		t.Fatalf("%d personas listed, want %d", len(got), len(s.Personas))
 	}
 	for i, p := range got {
-		if p.ID != s.personas[i].ID || p.Name == "" {
-			t.Errorf("persona %d: %+v, want %s", i, p, s.personas[i].ID)
+		if p.ID != s.Personas[i].ID || p.Name == "" {
+			t.Errorf("persona %d: %+v, want %s", i, p, s.Personas[i].ID)
 		}
 		tw := get(t, h, p.ID, "/v1/tree")
 		var root struct{ ID string }

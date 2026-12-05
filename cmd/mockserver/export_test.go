@@ -25,7 +25,7 @@ type exportBody struct {
 // documents by slug.
 func TestExportFollowsTheSameRule(t *testing.T) {
 	s, h := testServer(t)
-	ao, so, iso := s.personas[0], s.personas[1], s.personas[2]
+	ao, so, iso := s.Personas[0], s.Personas[1], s.Personas[2]
 
 	own, foreign, sibling := "ods-portal", "bgm-grants", "ods-identity"
 	identity, ok := s.view.Export(ao.PartyUUID, sibling)
@@ -65,7 +65,7 @@ func TestExportFollowsTheSameRule(t *testing.T) {
 // document whose sha256 the export stated, and to nobody else.
 func TestExportLinksResolveAndVerify(t *testing.T) {
 	s, h := testServer(t)
-	so, iso := s.personas[1], s.personas[2]
+	so, iso := s.Personas[1], s.Personas[2]
 
 	w := get(t, h, so.ID, "/v1/export/oscal/"+so.NodeUUID)
 	var body exportBody

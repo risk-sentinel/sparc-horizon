@@ -23,7 +23,7 @@ func TestLiveResponsesMatchTheGoldens(t *testing.T) {
 	fixtures := os.DirFS("../../fixtures")
 	compared := 0
 
-	for _, p := range s.personas {
+	for _, p := range s.Personas {
 		paths, _ := fs.Glob(fixtures, "api/"+p.ID+"/*/*.json")
 		paths = append(paths, "api/"+p.ID+"/next-action.json")
 		for _, path := range paths {
@@ -67,7 +67,7 @@ func compareChains(t *testing.T, s *server, h http.Handler, fixtures fs.FS) int 
 		if json.Unmarshal(raw, &c) != nil || strings.ToLower(c.ControlID) != c.ControlID {
 			continue // a Security Hub requirement, shared across boundaries
 		}
-		for _, p := range s.personas {
+		for _, p := range s.Personas {
 			if s.view.Authorizer().Visible(p.PartyUUID, c.Component) {
 				uuid := strings.TrimSuffix(path[strings.LastIndex(path, "/")+1:], ".json")
 				compareGolden(t, h, fixtures, p.ID, path, "/v1/controls/"+uuid+"/chain")
@@ -103,7 +103,7 @@ func compareGolden(t *testing.T, h http.Handler, fixtures fs.FS, persona, path, 
 // The horizon parameter moves the projection; a malformed one is a 400.
 func TestHorizonIsHonoured(t *testing.T) {
 	s, h := testServer(t)
-	so := s.personas[1]
+	so := s.Personas[1]
 	url := "/v1/nodes/" + so.NodeUUID + "/heat"
 
 	var now, later struct {
@@ -131,10 +131,10 @@ func TestServesNISTsExampleDocuments(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newServer: %v", err)
 	}
-	if len(s.personas) != 1 || s.personas[0].ID != "so-owen-stilskin" {
-		t.Fatalf("personas %+v, want the one system owner", s.personas)
+	if len(s.Personas) != 1 || s.Personas[0].ID != "so-owen-stilskin" {
+		t.Fatalf("personas %+v, want the one system owner", s.Personas)
 	}
-	h, p := s.routes(), s.personas[0]
+	h, p := s.routes(), s.Personas[0]
 	var heat struct {
 		Columns []string `json:"columns"`
 	}
@@ -217,10 +217,10 @@ func TestASPARCExportIsKeyedByItsBoundary(t *testing.T) {
 		if err != nil {
 			t.Fatalf("newServer: %v", err)
 		}
-		if len(s.personas) != 1 || s.personas[0].NodeUUID != boundary {
-			t.Fatalf("revision %q: personas %+v, want the system owner on %s", rev, s.personas, boundary)
+		if len(s.Personas) != 1 || s.Personas[0].NodeUUID != boundary {
+			t.Fatalf("revision %q: personas %+v, want the system owner on %s", rev, s.Personas, boundary)
 		}
-		h, p := s.routes(), s.personas[0]
+		h, p := s.routes(), s.Personas[0]
 		var heat struct {
 			Columns []string `json:"columns"`
 		}

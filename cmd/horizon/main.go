@@ -143,8 +143,18 @@ func parse(fs *flag.FlagSet, args []string, s *store, stdout io.Writer) (code in
 	return 0, false
 }
 
+// complain prints a line under a command's name.
+func complain(w io.Writer, cmd string, a ...any) {
+	_, _ = fmt.Fprintln(w, append([]any{cmd + ":"}, a...)...)
+}
+
+const (
+	cmdIngest  = "horizon ingest"
+	cmdRebuild = "horizon rebuild"
+)
+
 func ingestCmd(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("horizon ingest", flag.ContinueOnError)
+	fs := flag.NewFlagSet(cmdIngest, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var s store
 	s.flags(fs, false)
@@ -152,25 +162,25 @@ func ingestCmd(ctx context.Context, args []string, stdout, stderr io.Writer) int
 		return code
 	}
 	if err := s.check(false); err != nil {
-		_, _ = fmt.Fprintln(stderr, "horizon ingest:", err)
+		complain(stderr, cmdIngest, err)
 		return 2
 	}
 	w, err := ledger.Open(ctx, s.ledger)
 	if err != nil {
-		_, _ = fmt.Fprintln(stderr, "horizon ingest:", err)
+		complain(stderr, cmdIngest, err)
 		return 2
 	}
 	defer func() { _ = w.Close() }()
 	r, err := ingest.Folder(ctx, w, s.dir, stderr)
 	for _, f := range r.Failures {
-		_, _ = fmt.Fprintln(stderr, "horizon ingest:", f)
+		complain(stderr, cmdIngest, f)
 	}
 	h, _ := w.Reader().Head(ctx)
 	_, _ = fmt.Fprintf(stderr, "%d read, %d recorded, %d unchanged, %d removed, %d grant change(s), %d not OSCAL the engine reads\n",
 		r.Read, r.Recorded, r.Unchanged, r.Removed, r.Grants, r.Skipped)
 	_, _ = fmt.Fprintf(stderr, "ledger %s at entry %d, head %s\n", h.ID, h.Seq, h.Hash)
 	if err != nil {
-		_, _ = fmt.Fprintln(stderr, "horizon ingest:", err)
+		complain(stderr, cmdIngest, err)
 		return 1
 	}
 	return 0
@@ -235,7 +245,7 @@ func offsets() ([]int, error) {
 }
 
 func rebuild(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("horizon rebuild", flag.ContinueOnError)
+	fs := flag.NewFlagSet(cmdRebuild, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var s store
 	s.flags(fs, true)
@@ -251,19 +261,19 @@ func rebuild(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		err = berr
 	}
 	if err != nil {
-		_, _ = fmt.Fprintln(stderr, "horizon rebuild:", err)
+		complain(stderr, cmdRebuild, err)
 		return 2
 	}
 	r, l, cache, err := open(ctx, s)
 	if err != nil {
-		_, _ = fmt.Fprintln(stderr, "horizon rebuild:", err)
+		complain(stderr, cmdRebuild, err)
 		return 1
 	}
 	defer func() { _ = r.Close(); _ = cache.Close() }()
 	m := materialise.New(l.view, cache, materialise.Options{Offsets: buckets, Today: func() time.Time { return day }, Seq: l.head.Seq})
 	rep, err := m.Rebuild(ctx)
 	if err != nil {
-		_, _ = fmt.Fprintln(stderr, "horizon rebuild:", err)
+		complain(stderr, cmdRebuild, err)
 		return 1
 	}
 	_, _ = fmt.Fprintf(stderr, "rebuilt %d answers for %d nodes from ledger %s at entry %d, head %s\n",
@@ -353,7 +363,8 @@ func serve(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		logger.Printf("cache: %d nodes, %d answers, %d computed, %d reused", rep.Nodes, rep.Answers, rep.Computed, rep.Reused)
 	}
 	go warm()
-	go follow(ctx, r, s, m, &head, *poll, logger, warm)
+	f := follower{r: r, s: s, m: m, head: &head, every: *poll, logger: logger, warm: warm}
+	go f.run(ctx)
 
 	logger.Printf("%s; ledger %s at entry %d; %d personas; on http://%s (loopback only, persona header)",
 		l.view.Summary(), l.head.ID, l.head.Seq, len(srv.Personas), *addr)
@@ -372,36 +383,51 @@ func serve(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// follow checks the ledger every interval and, when its head has moved,
+// follower checks the ledger every interval and, when its head has moved,
 // verifies it, reads what it now holds, and swaps the engine. Answers whose
 // inputs did not change are still served from the cache; the rest are
 // recomputed. A ledger that fails to verify, or a document that does not
 // match its digest, keeps the previous engine serving and is logged.
-func follow(ctx context.Context, r *ledger.Reader, s store, m *materialise.Materialiser, head *atomic.Pointer[ledger.Head], every time.Duration, logger *log.Logger, warm func()) {
-	t := time.NewTicker(every)
+type follower struct {
+	r      *ledger.Reader
+	s      store
+	m      *materialise.Materialiser
+	head   *atomic.Pointer[ledger.Head]
+	every  time.Duration
+	logger *log.Logger
+	warm   func()
+}
+
+func (f follower) run(ctx context.Context) {
+	t := time.NewTicker(f.every)
 	defer t.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+			f.check(ctx)
 		}
-		h, err := r.Head(ctx)
-		if err != nil || h == *head.Load() {
-			continue
-		}
-		if err := r.Verify(ctx); err != nil {
-			logger.Printf("ledger moved to entry %d and does not verify; still serving entry %d: %v", h.Seq, head.Load().Seq, err)
-			continue
-		}
-		l, err := load(ctx, r, s)
-		if err != nil {
-			logger.Printf("ledger moved to entry %d; still serving entry %d: %v", h.Seq, head.Load().Seq, err)
-			continue
-		}
-		m.SetView(l.view, l.head.Seq)
-		head.Store(&l.head)
-		logger.Printf("ledger moved to entry %d", l.head.Seq)
-		warm()
 	}
+}
+
+func (f follower) check(ctx context.Context) {
+	h, err := f.r.Head(ctx)
+	if err != nil || h == *f.head.Load() {
+		return
+	}
+	serving := f.head.Load().Seq
+	if err := f.r.Verify(ctx); err != nil {
+		f.logger.Printf("ledger moved to entry %d and does not verify; still serving entry %d: %v", h.Seq, serving, err)
+		return
+	}
+	l, err := load(ctx, f.r, f.s)
+	if err != nil {
+		f.logger.Printf("ledger moved to entry %d; still serving entry %d: %v", h.Seq, serving, err)
+		return
+	}
+	f.m.SetView(l.view, l.head.Seq)
+	f.head.Store(&l.head)
+	f.logger.Printf("ledger moved to entry %d", l.head.Seq)
+	f.warm()
 }

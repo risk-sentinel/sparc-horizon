@@ -81,60 +81,13 @@ func Folder(ctx context.Context, w *ledger.Writer, dir string, log io.Writer) (R
 		last[d.Path] = d
 	}
 
-	seen := map[string]bool{}
-	err = fs.WalkDir(root.FS(), ".", func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if path != "." && strings.HasPrefix(d.Name(), ".") {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if !strings.HasSuffix(path, ".json") {
-			return nil
-		}
-		b, err := readCapped(root, path)
-		if err != nil {
-			r.Failures = append(r.Failures, fmt.Sprintf("%s: %v", path, err))
-			return nil
-		}
-		kind, uuid := classify(b)
-		if kind == "" {
-			r.Skipped++
-			return nil
-		}
-		r.Read++
-		seen[path] = true
-		digest := sha256Hex(b)
-		if prev, ok := last[path]; ok && prev.SHA256 == digest {
-			r.Unchanged++
-			return nil
-		}
-		entries := []ledger.Entry{{Type: ledger.TypeDocumentReceived, Payload: ledger.Received{
-			Path: path, Kind: kind, UUID: uuid, SHA256: digest, Size: int64(len(b)),
-		}}}
-		if kind == "ssp" {
-			g, err := grantEntries(ctx, reader, path, b)
-			if err != nil {
-				r.Failures = append(r.Failures, fmt.Sprintf("%s: %v", path, err))
-				return nil
-			}
-			entries = append(entries, g...)
-			r.Grants += len(g)
-		}
-		if _, err := w.Append(ctx, nil, entries...); err != nil {
-			r.Failures = append(r.Failures, fmt.Sprintf("%s: %v", path, err))
-			return nil
-		}
-		r.Recorded++
-		_, _ = fmt.Fprintf(log, "recorded %s (%s, sha256 %s)\n", path, kind, digest[:12])
-		return nil
-	})
-	if err != nil {
+	rec := recorder{w: w, reader: reader, root: root, last: last, seen: map[string]bool{}, report: &r, log: log}
+	if err := fs.WalkDir(root.FS(), ".", func(path string, d fs.DirEntry, err error) error {
+		return rec.visit(ctx, path, d, err)
+	}); err != nil {
 		return r, fmt.Errorf("ingest: %w", err)
 	}
+	seen := rec.seen
 
 	// Removal only after a clean read: a folder that could not be walked
 	// in full must not look like a folder whose documents were deleted.
@@ -157,6 +110,70 @@ func Folder(ctx context.Context, w *ledger.Writer, dir string, log io.Writer) (R
 		_, _ = fmt.Fprintf(log, "removed %s: no longer in %s\n", d.Path, dir)
 	}
 	return r, nil
+}
+
+// recorder records one folder's documents as Folder walks it.
+type recorder struct {
+	w      *ledger.Writer
+	reader *ledger.Reader
+	root   *os.Root
+	last   map[string]ledger.Received
+	seen   map[string]bool
+	report *Report
+	log    io.Writer
+}
+
+func (rec *recorder) visit(ctx context.Context, path string, d fs.DirEntry, err error) error {
+	switch {
+	case err != nil:
+		return err
+	case d.IsDir() && path != "." && strings.HasPrefix(d.Name(), "."):
+		return fs.SkipDir
+	case d.IsDir() || !strings.HasSuffix(path, ".json"):
+		return nil
+	}
+	if err := rec.record(ctx, path); err != nil {
+		rec.report.Failures = append(rec.report.Failures, fmt.Sprintf("%s: %v", path, err))
+	}
+	return nil
+}
+
+// record records one file if it is a model the engine reads and its bytes
+// differ from what the ledger last held for its path.
+func (rec *recorder) record(ctx context.Context, path string) error {
+	b, err := readCapped(rec.root, path)
+	if err != nil {
+		return err
+	}
+	kind, uuid := classify(b)
+	if kind == "" {
+		rec.report.Skipped++
+		return nil
+	}
+	rec.report.Read++
+	rec.seen[path] = true
+	digest := sha256Hex(b)
+	if prev, ok := rec.last[path]; ok && prev.SHA256 == digest {
+		rec.report.Unchanged++
+		return nil
+	}
+	entries := []ledger.Entry{{Type: ledger.TypeDocumentReceived, Payload: ledger.Received{
+		Path: path, Kind: kind, UUID: uuid, SHA256: digest, Size: int64(len(b)),
+	}}}
+	if kind == "ssp" {
+		g, err := grantEntries(ctx, rec.reader, path, b)
+		if err != nil {
+			return err
+		}
+		entries = append(entries, g...)
+		rec.report.Grants += len(g)
+	}
+	if _, err := rec.w.Append(ctx, nil, entries...); err != nil {
+		return err
+	}
+	rec.report.Recorded++
+	_, _ = fmt.Fprintf(rec.log, "recorded %s (%s, sha256 %s)\n", path, kind, digest[:12])
+	return nil
 }
 
 func readCapped(root *os.Root, path string) ([]byte, error) {

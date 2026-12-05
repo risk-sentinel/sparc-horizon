@@ -1,8 +1,8 @@
 # SPARC-Horizon Session Log
 
-Continuity record for work in progress. Companion to
-[`Implementation_plan.md`](Implementation_plan.md), which holds the roadmap and the
-cross-repo table, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
+Continuity record for work in progress. Companion to the beads board, which holds work items and cross-repo dependencies,
+to [`security_baseline.md`](security_baseline.md), which holds the baseline and
+sequencing, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
 **Last updated:** 2026-12-05 (#19, P2-4b). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
@@ -20,7 +20,7 @@ structurally cannot.
 |---|---|
 | The exact stopping point of unpushed work: branch, what is uncommitted, the next command | Task or phase status — the epic's checkboxes are authoritative |
 | Alternatives rejected that reached no PR body and no issue | Verification-gate measurements — the PR body's `## Verified by CI` holds these |
-| Upstream blocker checks, with the date checked | Anything already in `Implementation_plan.md` or its cross-repo table |
+| Upstream blocker checks, with the date checked | Anything already on a beads card or in `security_baseline.md` |
 | The recommended next slice, and why the others are blocked | Design rationale — that belongs in `docs/01`–`docs/10` |
 
 **If GitHub can answer it, it does not go here.** Without that rule this file becomes a fourth

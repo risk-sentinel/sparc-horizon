@@ -12,7 +12,7 @@ inventing one would make the rule easier to dismiss.
 
 **Security before features.** The scanning pipeline, evidence emission, and
 branch protection described here land before application code does. See
-[`Implementation_plan.md`](Implementation_plan.md) Phase S0. A prototype that
+[`security_baseline.md`](security_baseline.md) Phase S0. A prototype that
 reaches AWS without them is not a prototype of the thing we intend to ship.
 
 ---
@@ -79,8 +79,8 @@ reaches AWS without them is not a prototype of the thing we intend to ship.
 
 Horizon depends on five sibling repositories and writes to none of them. When
 work belongs to one of them, **file an issue there**, link it from the Horizon
-issue, and record it in the cross-repo table in
-[`Implementation_plan.md`](Implementation_plan.md). Do not edit a sibling
+issue, and record it on the Horizon card as an external dependency (the upstream
+issue's URL, and the card it blocks). Do not edit a sibling
 checkout, and do not work around a missing upstream change locally without
 saying so in the PR body.
 
@@ -200,21 +200,45 @@ needs an answer that is not "a scanner was quiet that day".
 
 ---
 
+## Triage
+
+Every card gets a category, a priority and a matching label. The order is the same on every Risk
+Sentinel board, so work that crosses repositories lines up the same way everywhere.
+
+| Order | Category | Priority | Label |
+| --- | --- | --- | --- |
+| 1 | Security hygiene | P0 | `triage:1-security` |
+| 2 | Bug fixes | P1 | `triage:2-bug` |
+| 3 | Dependencies blocking other Risk Sentinel work | P2 | `triage:3-blocking` |
+| 4a | Features that promote automation and machine-readable enablement | P3 | `triage:4a-automation` |
+| 4b | All other features | P3 | `triage:4b-feature` |
+| 5 | Tech debt and refactoring | P4 | `triage:5-debt` |
+| 6 | Everything else | P4 | `triage:6-other` |
+
+beads has five priority levels, so 4a and 4b share P3, and 5 and 6 share P4. The label keeps
+the order within a level: 4a before 4b, and 5 before 6. A card's category says what kind of work it
+is, not whether it can start; a blocked card keeps its category and carries the dependency.
+
 ## Workflow Steps
 
 1. **Pull from Main** unless otherwise noted
-2. **Assign the issue** to me
+2. **Claim the issue's card** on the beads board (`bd dolt pull`,
+   `bd update <id> --claim`, `bd dolt push`)
 3. **Review the issue** and updated notes/comments
 4. **Start a fresh branch** — `feature/` or `bug/` prefix with the issue number
    in the branch name (e.g. `feature/12_secret_scan_pipeline`)
-5. **Create a plan** — get approval before writing code
+5. **Create a plan** in the card's design field — get approval before writing
+   code (the card's approval gate records it)
 6. **Implement the approved plan**
 7. **Troubleshoot any issues**
 8. **Update project documentation:**
-   - `docs/dev/Implementation_plan.md` — mark the issue complete, update phase
-     status, include Started/Completed dates, and update the cross-repo issue
-     table if anything was filed
-   - `docs/dev/Developer_Collision_Avoidance_Plan.md` — file lists and status
+   - The card: status, the branch and the files it holds (`area:` labels), and any
+     upstream issue filed, as an external dependency. The board replaces the plan's
+     tracking tables; `docs/dev/security_baseline.md` changes only when a baseline
+     task, a phase's sequencing, an open decision or the expected control coverage
+     changes
+   - `docs/dev/Developer_Collision_Avoidance_Plan.md` — when the change adds a
+     domain, a package, a hot file or a pin that moves with another
    - **`docs/compliance/threat-model.md`'s interim staleness ledger — if the change trips an
      early-staleness trigger.** One row: the firing, which trigger, whether it contradicted a
      finding, and the disposition. This is cheap in the PR that caused it and expensive at a
@@ -627,8 +651,9 @@ rule nobody has tested is a claim.
 
 ## References
 
-- [`Implementation_plan.md`](Implementation_plan.md) — phased roadmap, security
-  baseline, and the cross-repo issue table
+- [`security_baseline.md`](security_baseline.md) — security baseline (S0–S2),
+  phase sequencing, open decisions and expected control coverage (work items,
+  including cross-repo dependencies, are on the beads board)
 - [`Developer_Collision_Avoidance_Plan.md`](Developer_Collision_Avoidance_Plan.md)
   — domain ownership and hot files
 - [`../01-scope.md`](../01-scope.md) … [`../10-risks-decisions.md`](../10-risks-decisions.md)

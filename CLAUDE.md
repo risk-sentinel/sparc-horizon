@@ -22,15 +22,17 @@ Three rules follow from that, and they outrank anything convenient:
   ownership table.
 - **Security precedes features.** The scanning pipeline, HDF evidence emission,
   and branch protection land before application code —
-  `docs/dev/Implementation_plan.md` Phase S0/S1/S2.
+  `docs/dev/security_baseline.md` Phase S0/S1/S2.
 
 The process of record lives in `docs/dev/`:
 
 - `docs/dev/issue_rules.md` — **mandatory** workflow, hard guardrails, the
   suppression-approval bar, the verification gate and its measurement rules, the
   security-pipeline requirements, branch-protection ordering
-- `docs/dev/Implementation_plan.md` — live roadmap: the security baseline, the
-  product phases, the cross-repo issue table, open decisions
+- `docs/dev/security_baseline.md` — **live**: the security baseline (S0–S2), how the
+  product phases sequence behind it, open decisions, expected control coverage. Work
+  items and cross-repo dependencies are on the beads board; the hand-maintained plan is
+  frozen in `docs/dev/archive/`
 - `docs/dev/session-log.md` — continuity: where unpushed work stopped, and what
   the next session should pick up. **Read the top entry first.** It holds only
   what GitHub cannot express, so it never restates task status — the phase
@@ -124,3 +126,14 @@ Project forward rather than reporting the last scan. One focal point per lens �
 ## Prose conventions
 
 Docs are plain and declarative: short sentences, tables over bullet lists for anything with more than two dimensions, Mermaid for diagrams, no marketing register. Placeholders still open are listed at the bottom of `README.md`; phase 0 open decisions are in `docs/10-risks-decisions.md`. Keep both current rather than quietly resolving an item in passing.
+
+## Work tracking
+
+Work is tracked on the beads board for this repository (`bd`; embedded Dolt, synced through this
+repository's `refs/dolt/data`). In a new clone, run `bd bootstrap` once to fetch the board, and
+`git config beads.role maintainer` (or `contributor`). Run `bd prime` at the start of a session:
+it prints the workflow and the board's memories, which carry the working agreements. Pull before
+and push after claiming or closing a card (`bd dolt pull`, `bd dolt push`). GitHub issues are
+imported to cards; pull requests still close them with `Closes #<n>`. If the session-start
+`bd prime` output was too large to show and was saved to a file, read that file in full before
+starting work.

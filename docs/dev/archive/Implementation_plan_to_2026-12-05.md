@@ -1,3 +1,5 @@
+> **Frozen 2026-12-05 (#193).** This hand-maintained plan stopped here. Its security baseline and roadmap continue in [`../security_baseline.md`](../security_baseline.md); work items are tracked on the beads board (`bd prime`, `bd epic status`).
+
 # SPARC-Horizon Implementation Plan
 
 Structured, prioritized roadmap for the sparc-horizon repository. Horizon is the

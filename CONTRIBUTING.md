@@ -35,7 +35,7 @@ nothing. Testing a build rather than changing one is [`docs/testing.md`](docs/te
   an issue there — see the ownership table in `issue_rules.md`.
 - **Security work precedes feature work.** The current phase is the security and
   supply-chain baseline in
-  [`docs/dev/Implementation_plan.md`](docs/dev/Implementation_plan.md).
+  [`docs/dev/security_baseline.md`](docs/dev/security_baseline.md).
 - **No AI-assistant attribution** in commits, PR titles or bodies, comments, code,
   or docs. A tool default that appends one must be overridden.
 

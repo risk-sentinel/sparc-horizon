@@ -1,62 +1,14 @@
 # SPARC-Horizon Developer Collision Avoidance Plan
 
-Companion to [`Implementation_plan.md`](Implementation_plan.md). Maps work to exact
+Companion to [`security_baseline.md`](security_baseline.md). Maps work to exact
 files and domains, defines branching rules, and documents file-touch hot spots so
 work can parallelize without collisions.
 
-**Last updated:** 2026-12-05 (#19, P2-4b: **`cmd/horizon` exists.** The mock moved to `internal/mock`, with its tests; `internal/ingest` records and loads a ledger's documents; the image's binary is `cmd/horizon`, default command `mock`. See the `cmd/horizon` row.)
-
-**Previously:** 2026-12-05 (#19, P2-4a: **`internal/api` and `internal/materialise` are new.** `cmd/mockserver` is now a thin main over `api.Server`. See both rows.)
-
-**Previously:** 2026-12-05 (#19, P2-3: **`internal/ledger` is new, and its hash form is a contract.** `internal/sparc` gains `PullTo` and `record.go`, and `Result` carries the export URI and ETag. See the `internal/ledger` row.)
-
-**Previously:** 2026-12-04 (#102: **`.github/workflows/sonarqube-hdf-emit.yml` is container-build-sign's canonical copy, kept by its tool.** Edit only its values block. Anything else is drift that `tools/sonar_emit check` reports, and the fix belongs in the template upstream. Re-sync with `python3 <container-build-sign>/tools/sonar_emit/sonar_emit.py sync .github/workflows/sonarqube-hdf-emit.yml`.)
-
-**Previously:** 2026-12-04 (#19, P2-2: **`internal/audit` and `cmd/recomputeaudit` are new, and `view.exportDocs` is now a contract surface.** Anything the engine reads must be exported, or the required `Recompute audit` checks fail. A new input (the KSI axis's mapping documents in P2-5, for one) is added to `exportDocs` in the same PR. `cmd/mockserver/audit_test.go` runs the same audit in `go test`.)
-
-**Previously:** 2026-12-04 (#19, P2-1: **`internal/view` becomes P2's hot path.** `assess.go`, `heat.go` and `view.go` now carry the engine's inputs (milestones, risk status, inheritance joined across boundaries) and `engine_test.go` their table tests, so every P2 slice before P2-4 touches them. A change there that moves cell state regenerates `fixtures/api/` (`go run ./cmd/genfixtures`) and, where `docs/testing.md` prints that output, the tester guide in the same PR.)
-
-**Previously:** 2026-12-04 (#165: the `Dockerfile` gains the `cli` target and holds the FIPS pin (`ARG GOFIPS140`) that `tests/fips/check.sh` and the release read; `internal/version` is imported by all three binaries; `build-sign-publish.yml` gains the `binaries` and `binaries-sbom` jobs. **Previously:** 2026-12-04 (#18: four new canaries under `tests/` (`gosec-fixture`, `hadolint-fixture`, `trivy-image-fixture`, `codeql-fixture`) and `codeql-canary.yml`; `TRIVY_VERSION` is now pinned in three workflows that move together. **Previously:** 2026-12-04 (#18: `docs/security/SCANNER_FINDINGS_AUDIT.md` is new, and is touched by every PR that adds a suppression or prepares a release. **Previously:** 2026-12-04 (#172, #151: the ported files under `.github/` re-synced to container-build-sign `d0b0c3bf` (`PROVENANCE.json`), and `secret-scan-hdf-emit.yml` pinned to dev-sec-ops-baseline v0.12.1. No new hot spots. **Previously:** 2026-12-03 (#170: **the Go job, `govulncheck` and the workflow lint run in `sparc-ci-runner` v0.12.0.** No `setup-go` or tool installs in those jobs; each asserts the image's tools equal the repository pins, so govulncheck moved to v1.10.0 and shellcheck to v0.12.0 to match. **Previously:** 2026-12-03 (#168: **deployment reframed as platform-neutral.** Docs and compliance records only: `CLAUDE.md`, `Implementation_plan.md`, `issue_rules.md`, the compliance README, the NIST mapping, the cdef (0.3.7) and the threat model now name ECS Fargate in AWS commercial as the first deployment of a platform-neutral image, not the target. No code changed. **Previously:** 2026-12-03 (#166: **`grants.Grant` gains `Component`**, empty for `responsible-parties`; `grants.Read` also reads every component's `responsible-roles`, the system tier's source since #161, so the detector reads everything the tree binds from. A change to either has to change both. **Previously:** 2026-12-03 (#161: **system-tier bindings name people.** `componentRoles` binds each party a component's `responsible-roles` names, checked as `bindRoles` checks responsible-parties (`unknown-party`, identity), and reports an entry naming no one as `unheld-role`; `systems` takes the SSP's party index. The golden tree's 20 system bindings changed holder; nothing else in it did. **Previously:** 2026-12-03 (#156: **`tree.Result` gains `Subjects`** (party UUID → OIDC subjects, read from `external-ids` only under `Options.Issuers`, matched exactly), and three finding kinds: `subject-conflict`, `subject-drift`, `unmapped-party`. They are reported only when issuers are configured, so the mock and the golden tree are unchanged. `authz.Authorizer` gains `Party(issuer, sub)`, which nothing calls yet: `cmd/horizon` will. `view.Options` and `treereport` gain `-issuer`. `grants.Diff` gains `repointed`. **System-tier role bindings name the component as the party**, so no subject can ever hold one. **Previously:** 2026-12-03 (#155: **`internal/grants` is new**, and `sparcpull` reads each SSP's previous copy before replacing it, to report grant changes. It decodes as `internal/view` does, into go-oscal's 1.2.3 types, and reads only `metadata.responsible-parties` and `parties`, what `internal/tree` binds from. A change to how the tree reads grants has to change both. `internal/sparc`'s test fake now returns bodies with a real OSCAL root. **Previously:** 2026-12-03 (#153: **AC-3 and AC-6 move to `partial`** in the NIST mapping and the component definition, with `// NIST:` comments on `authz.Visible` and `holdsAtOrAbove`. No behaviour changed. **Previously:** 2026-12-03 (#149: **`view.Problem` gains `Stage` and `Kind`**, and tree findings name the SSP's file rather than its system-id. `cmd/treereport` is new. **Previously:** 2026-12-02 (#127: **`internal/view` decodes only the five models it reads.** Any other OSCAL model in a folder is kept as bytes with an empty `UUID()`, so the linker never resolves to it. A change that makes the view read a new model has to add it to `readModels` in `load.go`, or its `Doc` stays empty. `sparc.Kinds` gains `Mapping`, which `Pull` and pruning both iterate. **Previously:** 2026-11-22 (#128: **CI tool pins moved into Go modules.** golangci-lint has its own, `tools/golangci-lint/go.mod`, so no other tool's requirements move its graph; actionlint joined govulncheck in `tools/go.mod`. `GOLANGCI_LINT_VERSION` in `ci.yml` is gone, and a bump is a `go.mod` change that Dependabot can raise. **Previously:** 2026-11-19 (#124: **the boundary node id is shared between `internal/tree` and `internal/view`** through `tree.BoundaryIDs`. A SPARC SSP's boundary is keyed by its `parent-uuid`, not the SSP's document uuid, so code that assumed "boundary id = SSP uuid" is wrong for SPARC exports: `view` now keeps `byNode` (tree ids) apart from `bySSP` (what `import-ssp` names). `internal/sparc` and `cmd/sparcpull` are new. **Previously:** 2026-11-17 (#120: **`internal/view` is the new hot path**: `cmd/mockserver` and `cmd/genfixtures` both compute API responses through it, so a change there moves the goldens and the live mock together, and `cmd/mockserver/live_test.go` holds them equal. `fixtures/oscal/` gains `ap-*.json`. **Previously:** 2026-11-16 (#117: **`tests/container-smoke/smoke.sh` now reads `fixtures/api/personas.json`** and walks every persona's reachable responses through the image, so a change to the persona file's shape breaks the smoke test as well as the mock; `cmd/mockserver` serves the documents an export links at `/oscal/{name}`. Tester guide `docs/testing.md` added. **Previously:** 2026-11-16 (**the pipeline grew a release path** (#105–#113): Go 1.27, the first image and its shared smoke script, `govulncheck` with a `tools/` module, and `build-sign-publish.yml` with `container-baseline.yml`. New hot paths below: `tests/container-smoke/smoke.sh` is run by both `container.yml` and the release, and `tools/go.mod` holds CI tool pins.)))))))))))
-
-**Previously:** 2026-09-24 (**`internal/authz` landed** (#76), and building it found two defects in
-`internal/tree`: the system tier was keyed on inventory items rather than the components the frozen
-API goldens identify, and sorting the system tier reordered it away from document order. Both are
-fixed in #76's PR, because the consumer is what revealed them.)
-
-**Previously:** 2026-09-24 (**P1 opened with `internal/tree`** (#74), which carries the role
-bindings each node declares — the frozen `Node` schema requires `roles`, so the tree cannot be
-built without them. Deciding anything with those bindings stays in `internal/authz`. `ci.yml`'s
-`MIN_TESTED_PACKAGES` floor rises to 7 with the package, or it stops being a floor.)
-
-**Previously:** 2026-09-22 (**API v0 is frozen** (#61). `api/openapi.yaml` changes are versioned
-from here, not edited in place — P1's client and P3's HUD are both built against it, so an edit is
-a change to two phases. `fixtures/api/` joins `fixtures/` as generated-and-committed, and
-`internal/project` is seeded with the two functions `docs/05` specifies, with the rest of that
-package explicitly P2's.)
-
-**Previously:** 2026-09-22 (**the namespace is registered and adopted** (#54). Two things
-changed shape rather than content: `internal/keys` now **consumes** SPARC's shared contract
-instead of publishing vectors, and `fixtures/` regenerated wholesale — every identifier in the
-tree is different, so any branch open across this change conflicts everywhere in it and should
-rebase and regenerate rather than merge.)
-
-**Previously:** 2026-09-21 (**`internal/oscal` seeded by #49** with the round-trip probe and a
-vendored corpus of published NIST documents. Its `testdata/measurements.json` is the same kind of
-file as `fixtures/`: generated, committed, and checked — but it records what a third-party library
-does, so a diff there is a finding rather than a mistake.)
-
-**Previously:** 2026-09-20 (**P0 code landed.** `internal/keys`, `internal/fixtures`
-and the generated `fixtures/` tree. `fixtures/` is a new hot path — 46 generated files
-committed beside the generator that writes them — and unlike the three duplication axes
-below it is one a check closes completely: `TestCommittedFixturesMatch` fails the moment
-the tree and the generator disagree.)
-
-**Previously:** 2026-09-19 (**repository preparation.** No application code
-exists, so the collision surface today is entirely docs, contracts, demos, and the
-`.github/` tree being stood up in Phase S0. **The hot files are the three
-duplication axes described below** — they are the only places in this repository
-where a one-line change has to be made in more than one file to be correct, and
-they will cause every avoidable conflict until they are removed.)
+Which files the in-flight work holds is recorded on its beads cards (branch and file
+metadata, `area:` labels), not here. Before starting a card, check the other in-progress
+cards for the same files. The dated change notes that headed this file until 2026-12-05
+are in its git history (before #193); the standing rules they introduced are in the
+sections below.
 
 ---
 
@@ -66,7 +18,7 @@ they will cause every avoidable conflict until they are removed.)
 |---|---|---|---|
 | Design of record | `docs/01-scope.md` … `docs/10-risks-decisions.md` | all | Changing a contract here is a change to the product, not documentation housekeeping |
 | Roadmap | `docs/roadmap.md` | all | **Duplicated** into two demo files — see hot files |
-| Process | `docs/dev/*.md` | all | `issue_rules.md` is binding; this file and `Implementation_plan.md` update on every issue. `go-oscal-local-definitions.md` is the exception: a third-party bug report, written to be filed as-is, and edited only if the finding changes |
+| Process | `docs/dev/*.md` | all | `issue_rules.md` is binding; `security_baseline.md` is the living baseline and sequencing; this file updates when a domain, package, hot file or coupled pin changes. `go-oscal-local-definitions.md` is the exception: a third-party bug report, written to be filed as-is, and edited only if the finding changes |
 | API contract | `api/openapi.yaml` | P0, P2–P5 | **Frozen 2026-09-22 (#61).** Changes are versioned, not edited in place. CI asserts every golden in `fixtures/api/` validates against it and that it declares nothing the mock cannot answer, so a schema edit that outruns the goldens fails |
 | Namespace contract | `schemas/sparc-namespace-props.v1.schema.json` | P0 | **Additive only within v1.** A new prop touches the `enum` and a matching `allOf` branch. The namespace URI itself is `https://sparc.risk-sentinel.org/ns`, registered by SPARC (`sparc#1155`) — it is not Horizon's to change |
 | UUIDv5 key grammar | `docs/03-data-model.md` § Deterministic UUIDs | P0 | **Normative, and a change is a v2 not an edit** — the grammar version is part of the hashed input, so touching a field list changes every identifier in the estate. Ports live in `sparc` (X-10) |
@@ -149,12 +101,7 @@ This axis is closed. The two below are not.
 in `demo/full-plan.html` all carry each phase's effort, dependencies, tasks,
 deliverables, exit criteria and risks. A phase edit is three edits.
 
-### 2.4 `docs/dev/Implementation_plan.md`, `docs/dev/session-log.md`, and this file
-
-Every issue updates all three, per `issue_rules.md` step 8. Two concurrent branches
-will conflict here, always, in the status snapshot and the **Last updated** line.
-This is expected and cheap — resolve by keeping both entries, newest first. It is
-not a reason to skip the update.
+### 2.4 `docs/dev/session-log.md`
 
 `session-log.md` conflicts in one place only — the top of the entry list — because
 entries are append-at-top and never edited once written. Resolve by keeping both
@@ -162,6 +109,9 @@ entries in date order. It is **not** a fourth duplication axis: it holds only wh
 GitHub cannot express, and restating task status there is the failure mode to watch
 for in review, not a merge conflict to resolve. The rolling-window trim means the
 file does not grow without bound; git history is the archive.
+
+Task status, Started/Completed dates and file holdings are on the beads cards, so the
+plan's old **Last updated** and status-snapshot conflicts no longer arise.
 
 ### 2.4a `docs/compliance/threat-model.md` and its attestation records
 
@@ -190,6 +140,7 @@ something nobody chose.
 | `actionlint` | `tools/go.mod` / `tools/go.sum` (Dependabot `/tools`). CI runs the runner image's binary (#170) | `contracts.yml` compares the runner's version against the pin, then the canary fixture (#128) |
 | `govulncheck` | `tools/go.mod` / `tools/go.sum` (Dependabot `/tools`), shared with `actionlint`. CI runs the runner image's binary (#170) | `govulncheck.yml` asserts the scanner reports the locked version |
 | Trivy | `TRIVY_VERSION` in `sca-scan.yml` and `build-sign-publish.yml` | Bump both together |
+| Go FIPS 140-3 module | `ARG GOFIPS140` in `Dockerfile`, pinned once (#165) | `tests/fips/check.sh` and the release read it |
 | Base images | The `NODE_IMAGE`, `GO_IMAGE` and `UBI_BUILDER` digests, and the four package versions, in `Dockerfile` | `container.yml` builds the image on every PR |
 | Node | `web/.node-version`, matching `NODE_IMAGE`'s Node in `Dockerfile` | `container.yml`'s `setup-node` reads `.node-version`. `web.yml` and the npm jobs in `contracts.yml` run in `sparc-ci-runner` and fail when its Node differs from `.node-version` (#147), so a Node bump moves three pins together: `.node-version`, `NODE_IMAGE`'s digest and the ci-runner digest |
 | npm packages | `web/package.json` (exact) and `web/package-lock.json` | `web.yml` refuses a range or a runtime dependency; `npm audit --include=dev` gates at CRITICAL |
@@ -213,6 +164,14 @@ someone acts on removes a canary.
 Any change to those directory names is also a change to this file. The paths were
 verified against `git ls-files` when written; verify them again rather than
 assuming, because the failure is invisible.
+
+### 2.4d `sonarqube-hdf-emit.yml` — container-build-sign's canonical copy
+
+`.github/workflows/sonarqube-hdf-emit.yml` is container-build-sign's canonical copy,
+kept by its tool (#102). Edit only its values block. Anything else is drift that
+`tools/sonar_emit check` reports, and the fix belongs in the template upstream. Re-sync
+with `python3 <container-build-sign>/tools/sonar_emit/sonar_emit.py sync
+.github/workflows/sonarqube-hdf-emit.yml`.
 
 ### 2.5 `.github/workflows/` during S0 and S1
 
@@ -259,7 +218,7 @@ Per [`issue_rules.md`](issue_rules.md):
 ### Supporting changes ride the open bundle
 
 New work arriving mid-bundle goes **on the current branch** by default. The shared
-files above are exactly why: `Implementation_plan.md`, this file, and `CLAUDE.md`
+files above are exactly why: `session-log.md`, this file, and `CLAUDE.md`
 are touched by nearly every issue, so a parallel branch guarantees a conflict in
 files that carry process rather than code.
 
@@ -269,7 +228,7 @@ files that carry process rather than code.
 
 | Window | Safe in parallel | Why |
 |---|---|---|
-| **Now (S0)** | 1–2 streams | Docs/contracts vs `.github/` tree. Both touch `Implementation_plan.md`, so expect a trivial conflict there |
+| **Now (S0)** | 1–2 streams | Docs/contracts vs `.github/` tree |
 | **S1 + P1/P3** | 2–3 | S1 workflows, P1 Go packages, P3 `web/` are disjoint trees. S1 still serialises within itself |
 | **P2** | 1–2 | P2 owns `internal/ledger` + `internal/project`; P7 must not start until its signatures settle |
 | **P4/P5** | 2 | `internal/attest` and `internal/decide` are separate packages sharing a lifecycle contract; agree the states before both start |
@@ -283,27 +242,12 @@ than re-deriving it here.
 
 ## 5. Cross-repo open work
 
-Horizon writes to no sibling repository. Filed work, owned elsewhere:
-
-| Issue | Repo | Blocks here |
-|---|---|---|
-| [sparc-iac#715](https://github.com/risk-sentinel/sparc-iac/issues/715) | `sparc-iac` | S0-11 emit role **delivered and proven 2026-09-19**; S2 deployment still open. Hub for the boundary pivot |
-| [sparc-iac#721](https://github.com/risk-sentinel/sparc-iac/issues/721) | `sparc-iac` | Re-establishes the evidence encryption deny. Horizon already sends the header (#10), so this lands without action here |
-| [sparc#1103](https://github.com/risk-sentinel/sparc/issues/1103) | `sparc` | S0-15 — the 800-53 attribution for the inherited AWS platform rows. Do not work around it by writing the crosswalk here |
-| [sparc#1159](https://github.com/risk-sentinel/sparc/issues/1159) | `sparc` | P6 — federated deduplication must be scoped by originating party. Horizon scopes its own ingestion regardless; the fabric's semantics are not ours to change |
-| [sparc#1161](https://github.com/risk-sentinel/sparc/issues/1161) | `sparc` | P0 — Ruby and Python ports of the key grammar plus shared test vectors. Horizon owns the grammar and the Go reference only |
-| [sparc#1153](https://github.com/risk-sentinel/sparc/issues/1153) | `sparc` | Nothing here — coordination only |
-| [sparc-validate#400](https://github.com/risk-sentinel/sparc-validate/issues/400) | `sparc-validate` | Nothing here — coordination only |
-| [container-build-sign#325](https://github.com/risk-sentinel/container-build-sign/issues/325) | `container-build-sign` | Nothing here — coordination only |
-| [#1](https://github.com/risk-sentinel/sparc-horizon/issues/1) | this repo | S0 exit |
-
-Still to file (X-1, X-2, X-4, X-5, X-6 in `Implementation_plan.md`): the org
-inventory declaration, the ECR repo and consumer registration, the namespace
-validate rules and mapping documents, deployed-resource profile execution, and the
-registered namespace URI.
-
-X-8 needed no new issue: `sparc#1103` was filed upstream on 2026-09-03, before Horizon
-needed it, and covers the same defect.
+Horizon writes to no sibling repository (`issue_rules.md`, Cross-repository work).
+Filed upstream work is recorded on the Horizon card it blocks, as an external
+dependency, not in a table here. The table that stood here, and the plan's X-1…X-34
+table, are frozen in
+[`archive/Implementation_plan_to_2026-12-05.md`](archive/Implementation_plan_to_2026-12-05.md)
+and this file's git history.
 
 ---
 
@@ -316,7 +260,7 @@ needed it, and covers the same defect.
 | A required check added before it reports, blocking every PR | Medium, and **unrecoverable without owner bypass** | S0/S1 split; read the reported name from the forge, never the workflow file |
 | A gate keeps passing after its tool stops assessing anything | **High, and invisible** — it is the failure the whole baseline is built against | Canaries, not presence checks: `tests/trufflehog-fixture/` for secret scanning, `tests/actionlint-fixture/` for actionlint's shellcheck path (#8). A planted defect the tool must catch, asserted every run |
 | `internal/api` route registration conflicts | Medium, once code lands | Stable alphabetical one-line-per-route block |
-| `Implementation_plan.md` / this file conflict | Certain | Keep both entries, newest first |
+| `session-log.md` / this file conflict | Likely | Keep both entries, newest first |
 | Namespace schema edited non-additively | Low, high cost | v1 is additive only; a breaking change is v2 and a `sparc` issue first |
 
 ---

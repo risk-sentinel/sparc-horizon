@@ -111,8 +111,12 @@ and returns a URI (risk-sentinel/sparc#1435). Horizon holds no cloud storage cre
 
 ## Materialization
 
-- Projections are materialized per node for horizon buckets: today, +7, +14, +30, and every decision date.
-- Buckets are invalidated along the node's ancestry whenever a ledger event lands.
-- Arbitrary slider values are computed on demand from the nearest bucket.
-- `horizon rebuild` recomputes everything from the ledger.
+- Projections are materialized per node for horizon buckets: today, +7, +14, +30, and every decision date its SSPs declare (`internal/materialise`, P2-4).
+- What is stored is a node's heat and its next action at each bucket, once per node. Who may see it is checked on every request, as for a live answer, so the 404 rule is never cached.
+- Each stored answer is keyed by the digest of the documents it was computed from: the exports of the boundaries at or beneath the node, and of every boundary those inherit a control from, to depth 8. This is the same set the recompute audit downloads. A stored answer is reused only while that digest is unchanged.
+- So a changed document invalidates its boundary, the boundary's ancestry, **and every boundary inheriting from it, in any organization, with their ancestry**, and nothing else. Invalidating along the ancestry alone would leave an inheriting boundary's answers stale. The set is computed from the digests, not traversed from a list of edges.
+- A stored answer is byte-identical to the live one. A test holds that for every persona, node and bucket, and another requires the same HTTP responses from both.
+- When the day turns, the buckets move with it, and the new ones are computed on first use or by the next warm.
+- Arbitrary slider values, cells, chains and exports are computed on demand.
+- Stored answers live in a cache file of their own, never in the ledger's, and can be deleted at any time. `horizon rebuild` recomputes everything from the ledger.
 - What-if overlays reuse the same functions over a copy-on-write view of the ledger.

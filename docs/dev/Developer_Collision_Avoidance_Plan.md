@@ -4,7 +4,9 @@ Companion to [`Implementation_plan.md`](Implementation_plan.md). Maps work to ex
 files and domains, defines branching rules, and documents file-touch hot spots so
 work can parallelize without collisions.
 
-**Last updated:** 2026-12-05 (#19, P2-3: **`internal/ledger` is new, and its hash form is a contract.** `internal/sparc` gains `PullTo` and `record.go`, and `Result` carries the export URI and ETag. See the `internal/ledger` row.)
+**Last updated:** 2026-12-05 (#19, P2-4a: **`internal/api` and `internal/materialise` are new.** `cmd/mockserver` is now a thin main over `api.Server`. See both rows.)
+
+**Previously:** 2026-12-05 (#19, P2-3: **`internal/ledger` is new, and its hash form is a contract.** `internal/sparc` gains `PullTo` and `record.go`, and `Result` carries the export URI and ETag. See the `internal/ledger` row.)
 
 **Previously:** 2026-12-04 (#102: **`.github/workflows/sonarqube-hdf-emit.yml` is container-build-sign's canonical copy, kept by its tool.** Edit only its values block. Anything else is drift that `tools/sonar_emit check` reports, and the fix belongs in the template upstream. Re-sync with `python3 <container-build-sign>/tools/sonar_emit/sonar_emit.py sync .github/workflows/sonarqube-hdf-emit.yml`.)
 
@@ -97,7 +99,8 @@ which makes most product phases collision-free against each other:
 | `internal/attest` | P4 | `internal/ledger` writers |
 | `internal/decide` | P5 | `internal/attest` lifecycle states |
 | `internal/federate` | P6 | `internal/project` rollups |
-| `internal/api` | P1–P6 | **Everything.** The router is the one file every phase adds to |
+| `internal/api` | **P2-4a (#19)**, then P1–P6 | **Everything.** The handlers moved here from `cmd/mockserver` and run over an `api.Source`: the live `*view.View` for the mock, `*materialise.Materialiser` for `horizon serve`. `TestLiveAndMaterialisedServeTheSameResponses` requires both to answer byte for byte alike, so a change to one source's semantics fails there. The router is the one file every phase adds to |
+| `internal/materialise` | **P2-4a (#19)** | `internal/view` (`HeatOf`, `NextActionOf`, `Dependencies`, `DependencyDigest`, `DecisionDates`). **`HeatOf` and `NextActionOf` skip authorization** and exist for this package alone; a handler must never call them, which is why `api.Source` leaves them out. A new input the engine reads must be reachable from `view.Dependencies`, or a change to it leaves stored answers stale. The same rule binds the recompute audit (`exportDocs`) |
 | `web/` | **P3 (#122)**, P7 | `cmd/mockserver` (`/mock/personas`, the CSP constants) and `api/openapi.yaml`: the HUD's types in `src/types.ts` are kept by hand against the frozen contract. P7 adds the simulation banner to P3's shell |
 
 `internal/api` is the predictable conflict. Keep route registration one line per

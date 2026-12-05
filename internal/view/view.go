@@ -249,6 +249,10 @@ func (v *View) Tree() tree.Result { return v.tree }
 // Authorizer decides visibility for the set.
 func (v *View) Authorizer() *authz.Authorizer { return v.authz }
 
+// Subtree is the caller's tree: every node party holds a role on or beneath,
+// or nil for a party that holds none.
+func (v *View) Subtree(party string) *tree.Node { return v.authz.Subtree(party) }
+
 // Summary describes what loaded, for a startup log.
 func (v *View) Summary() string {
 	counts := map[string]int{}

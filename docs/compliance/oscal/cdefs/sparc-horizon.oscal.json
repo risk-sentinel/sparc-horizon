@@ -4,7 +4,7 @@
     "metadata": {
       "title": "SPARC Horizon",
       "last-modified": "2026-12-05T00:00:00Z",
-      "version": "0.3.10",
+      "version": "0.3.11",
       "oscal-version": "1.2.3",
       "roles": [
         {
@@ -1037,7 +1037,7 @@
             "rel": "reference"
           }
         ],
-        "remarks": "Operating in the prototype through cmd/mockserver, which computes every response live; cmd/horizon carries it when it exists. The ledger is the Append-only hash-chained ledger component's, built in part (P2-3); materialisation is P2-4.",
+        "remarks": "Operating in the prototype through cmd/mockserver, which computes every response live; cmd/horizon carries it when it exists. The ledger is the Append-only hash-chained ledger component's, built in part (P2-3). Materialisation is built (internal/materialise, P2-4a) and is served by horizon serve in P2-4b.",
         "control-implementations": [
           {
             "uuid": "d4366646-ee26-5ba9-80ea-3e00eab4ed48",

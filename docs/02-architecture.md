@@ -65,7 +65,7 @@ from the original sketch.
   internal/attest/      lifecycle, evidence, signing, saf attest emit
   internal/decide/      risk acceptance, conditions, POA&M emit
   internal/federate/    peer bundles, reverse-inheritance index
-  internal/api/         chi router, OpenAPI v0 handlers
+  internal/api/         net/http router, OpenAPI v0 handlers over a Source
   web/                  TypeScript + Vite SPA, embedded via go:embed
   fixtures/             deterministic OSCAL federation, generated (#36)
   deploy/helm/  deploy/terraform/

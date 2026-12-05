@@ -42,6 +42,12 @@ func (v *View) Heat(party, id string, at time.Time) (Heat, bool) {
 	if !ok {
 		return Heat{}, false
 	}
+	return v.heatOf(n, bs, id, at), true
+}
+
+// heatOf draws a node's heat with no authorization check: Heat checks first,
+// and HeatOf is the materialiser's (materialise.go).
+func (v *View) heatOf(n *tree.Node, bs []*boundary, id string, at time.Time) Heat {
 	data := v.rowsOf(n, bs)
 	columns, collapsed := orderColumns(columnAggs(data, at))
 	rows := make([]Row, 0, len(data))
@@ -51,7 +57,7 @@ func (v *View) Heat(party, id string, at time.Time) (Heat, bool) {
 	return Heat{
 		Node: id, Horizon: at.Format(DateLayout), Axis: "800-53",
 		Columns: columns, Collapsed: collapsed, Rows: rows,
-	}, true
+	}
 }
 
 // rowsOf gathers a node's children as rows, in tree order: an organization's
@@ -267,6 +273,11 @@ func (v *View) NextAction(party, id string, at time.Time) (NextAction, bool) {
 	if !ok {
 		return NextAction{}, false
 	}
+	return v.nextActionOf(bs, id, at), true
+}
+
+// nextActionOf ranks with no authorization check: see heatOf.
+func (v *View) nextActionOf(bs []*boundary, id string, at time.Time) NextAction {
 	var best *assessment
 	for _, b := range bs {
 		as := v.assessed[b.id()]
@@ -288,7 +299,7 @@ func (v *View) NextAction(party, id string, at time.Time) (NextAction, bool) {
 			Node: id, Title: "Nothing is down at this horizon.",
 			Consequence: "No control in view fails, expires or has an open milestone before " + horizon + ".",
 			Horizon:     horizon,
-		}, true
+		}
 	}
 	consequence := "The control is down at the horizon."
 	if best.blocksATO {
@@ -297,7 +308,7 @@ func (v *View) NextAction(party, id string, at time.Time) (NextAction, bool) {
 	return NextAction{
 		Node: id, Title: "Resolve " + best.controlID + " on " + best.boundary.name,
 		Consequence: consequence, ControlID: best.controlID, Chain: best.requirement, Horizon: horizon,
-	}, true
+	}
 }
 
 // earlier orders expiries with "never expires" last.

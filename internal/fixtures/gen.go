@@ -304,7 +304,12 @@ func (g *Generator) Write(dir string) error {
 	if err != nil {
 		return err
 	}
-	for _, p := range tree.Paths() {
+	return tree.Write(dir)
+}
+
+// Write writes the tree under dir, replacing what is there.
+func (t Tree) Write(dir string) error {
+	for _, p := range t.Paths() {
 		full := filepath.Join(dir, filepath.FromSlash(p))
 		// Tight modes: git records only the executable bit, so nothing about
 		// the committed tree depends on these, and a generator that widens
@@ -312,7 +317,7 @@ func (g *Generator) Write(dir string) error {
 		if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
 			return err
 		}
-		if err := os.WriteFile(full, tree[p], 0o600); err != nil {
+		if err := os.WriteFile(full, t[p], 0o600); err != nil {
 			return err
 		}
 	}

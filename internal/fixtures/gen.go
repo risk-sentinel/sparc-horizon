@@ -53,15 +53,18 @@ const localScheme = "sparc-horizon-fixture"
 
 // Generator builds the fixture federation under one federation namespace.
 type Generator struct {
-	ns   uuid.UUID
-	keys keys.Deriver
-	rng  *prng
+	ns    uuid.UUID
+	keys  keys.Deriver
+	rng   *prng
+	shape Shape
 }
 
-// New returns a generator deriving under ns. Callers pass
-// keys.ProvisionalNamespace() until sparc#1155 registers the real one.
-func New(ns uuid.UUID) *Generator {
-	return &Generator{ns: ns, keys: keys.New(ns), rng: newPRNG(Seed)}
+// New returns a generator of the fixture federation, deriving under ns.
+func New(ns uuid.UUID) *Generator { return NewWithShape(ns, DefaultShape()) }
+
+// NewWithShape returns a generator of shape s, deriving under ns.
+func NewWithShape(ns uuid.UUID, s Shape) *Generator {
+	return &Generator{ns: ns, keys: keys.New(ns), rng: newPRNG(Seed), shape: s}
 }
 
 // documentUUID identifies a fixture document. Document-level UUIDs change per
@@ -121,21 +124,37 @@ func (t Tree) Paths() []string {
 	return out
 }
 
-// Generate builds the whole fixture tree in memory.
+// Generate builds the whole fixture tree in memory: the OSCAL documents and
+// evidence, then the SPARC API rows, the API goldens and the README derived
+// from them. Only the default shape has those: they describe the committed
+// federation.
+func (g *Generator) Generate() (Tree, error) {
+	tree, err := g.OSCAL()
+	if err != nil {
+		return nil, err
+	}
+	add := tree.adder()
+	for path, doc := range g.sparcAPI() {
+		if _, err := add(path, doc); err != nil {
+			return nil, err
+		}
+	}
+	if err := g.addAPIResponses(tree, add); err != nil {
+		return nil, err
+	}
+
+	tree[pathREADME] = g.readme(tree)
+	return tree, nil
+}
+
+// OSCAL builds the shape's OSCAL documents and the evidence they hash.
 //
 // The order is load-bearing: a document that references another by hash is
 // built after the document it hashes, so every rlink digest is the digest of
 // bytes this same run produced.
-func (g *Generator) Generate() (Tree, error) {
+func (g *Generator) OSCAL() (Tree, error) {
 	tree := Tree{}
-	add := func(path string, doc any) ([]byte, error) {
-		b, err := encode(doc)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", path, err)
-		}
-		tree[path] = b
-		return b, nil
-	}
+	add := tree.adder()
 
 	profileBytes, err := g.catalogDocuments(add)
 	if err != nil {
@@ -151,27 +170,28 @@ func (g *Generator) Generate() (Tree, error) {
 	}
 
 	var providerSSPBytes []byte
-	for _, b := range providerFirst(Boundaries) {
+	for _, b := range g.providerFirst() {
 		sspBytes, err := g.boundaryDocuments(add, b, profileBytes, providerSSPBytes, exports)
 		if err != nil {
 			return nil, err
 		}
-		if b.Slug == ProviderBoundarySlug {
+		if b.Slug == g.shape.Provider {
 			providerSSPBytes = sspBytes
 		}
 	}
-
-	for path, doc := range g.sparcAPI() {
-		if _, err := add(path, doc); err != nil {
-			return nil, err
-		}
-	}
-	if err := g.addAPIResponses(tree, add); err != nil {
-		return nil, err
-	}
-
-	tree[pathREADME] = g.readme(tree)
 	return tree, nil
+}
+
+// adder encodes documents into the tree.
+func (t Tree) adder() adder {
+	return func(path string, doc any) ([]byte, error) {
+		b, err := encode(doc)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+		t[path] = b
+		return b, nil
+	}
 }
 
 // adder writes one document into the tree and returns its bytes.
@@ -262,15 +282,16 @@ func (g *Generator) addAPIResponses(tree Tree, add adder) error {
 // providerFirst orders the boundaries so the one that exports inherited
 // controls is generated before the boundaries that leverage it. A consumer
 // records the hash of the provider's SSP, which has to exist first.
-func providerFirst(in []Boundary) []Boundary {
+func (g *Generator) providerFirst() []Boundary {
+	in := g.shape.Boundaries
 	out := make([]Boundary, 0, len(in))
 	for _, b := range in {
-		if b.Slug == ProviderBoundarySlug {
+		if b.Slug == g.shape.Provider {
 			out = append(out, b)
 		}
 	}
 	for _, b := range in {
-		if b.Slug != ProviderBoundarySlug {
+		if b.Slug != g.shape.Provider {
 			out = append(out, b)
 		}
 	}

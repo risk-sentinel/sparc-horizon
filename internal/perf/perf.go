@@ -267,9 +267,9 @@ func Run(ctx context.Context, o Options) (Result, error) {
 	return r, nil
 }
 
-func enough(samples map[Class][]time.Duration, min int) bool {
+func enough(samples map[Class][]time.Duration, want int) bool {
 	for _, c := range Classes {
-		if len(samples[c]) < min {
+		if len(samples[c]) < want {
 			return false
 		}
 	}

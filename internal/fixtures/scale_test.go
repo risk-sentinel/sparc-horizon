@@ -2,6 +2,7 @@ package fixtures
 
 import (
 	"bytes"
+	"sync"
 	"testing"
 
 	"github.com/risk-sentinel/sparc-horizon/internal/keys"
@@ -9,19 +10,32 @@ import (
 	"github.com/risk-sentinel/sparc-horizon/internal/view"
 )
 
+// scale is the scale set, generated and loaded once for the package's tests,
+// which only read it: generating 10,450 responses under -race is the cost of
+// this file.
+var scale struct {
+	once sync.Once
+	tree Tree
+	set  *view.Set
+	view *view.View
+	err  error
+}
+
 // scaleView generates the scale shape and loads it the way the engine does.
 func scaleView(t *testing.T) (Tree, *view.Set, *view.View) {
 	t.Helper()
-	tree, err := NewWithShape(keys.Namespace(), ScaleShape()).OSCAL()
-	if err != nil {
-		t.Fatal(err)
+	scale.once.Do(func() {
+		scale.tree, scale.err = NewWithShape(keys.Namespace(), ScaleShape()).OSCAL()
+		if scale.err != nil {
+			return
+		}
+		scale.set = view.LoadFiles(scale.tree)
+		scale.view, scale.err = view.New(scale.set, view.Options{})
+	})
+	if scale.err != nil {
+		t.Fatal(scale.err)
 	}
-	set := view.LoadFiles(tree)
-	v, err := view.New(set, view.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return tree, set, v
+	return scale.tree, scale.set, scale.view
 }
 
 // The owner's measure of a boundary's size is its control responses: each
@@ -132,10 +146,7 @@ func TestScaleBoundaryExercisesTheEngine(t *testing.T) {
 }
 
 func TestScaleSetIsDeterministic(t *testing.T) {
-	a, err := NewWithShape(keys.Namespace(), ScaleShape()).OSCAL()
-	if err != nil {
-		t.Fatal(err)
-	}
+	a, _, _ := scaleView(t)
 	b, err := NewWithShape(keys.Namespace(), ScaleShape()).OSCAL()
 	if err != nil {
 		t.Fatal(err)

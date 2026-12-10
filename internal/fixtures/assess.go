@@ -205,7 +205,7 @@ func (g *Generator) assess(b Boundary, artifacts []evidenceArtifact, sspBytes []
 		if j.satisfied {
 			err = g.emitSatisfied(e, b, j, ssp, origin, obsUUID)
 		} else {
-			err = g.emitShortfall(e, b, j, ssp, iso, ao, origin, obsUUID)
+			err = e.addShortfall(g.shortfall(b, j, ssp, iso, ao, origin, obsUUID))
 		}
 		if err != nil {
 			return assessed{}, err
@@ -273,10 +273,9 @@ func (g *Generator) emitSatisfied(e *emitted, b Boundary, j judgement, ssp strin
 	return nil
 }
 
-// emitShortfall records an unsatisfied judgement's whole chain. The draws
-// happen here.
-func (g *Generator) emitShortfall(e *emitted, b Boundary, j judgement, ssp, iso, ao string, origin []oscal.Origin, obsUUID string) error {
-	sf, err := g.shortfall(b, j, ssp, iso, ao, origin, obsUUID)
+// addShortfall records an unsatisfied judgement's whole chain, as shortfall
+// built it. The draws happen in shortfall.
+func (e *emitted) addShortfall(sf shortfall, err error) error {
 	if err != nil {
 		return err
 	}

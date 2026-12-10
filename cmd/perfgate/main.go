@@ -47,6 +47,9 @@ func main() {
 
 const usage = "usage: perfgate gen -out DIR | perfgate run -url URL [flags]"
 
+// runPrefix opens every error the run subcommand prints.
+const runPrefix = "perfgate run:"
+
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		_, _ = fmt.Fprintln(stderr, usage)
@@ -117,7 +120,7 @@ func measure(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		err = disjoint(buckets, liveOffsets)
 	}
 	if err != nil {
-		_, _ = fmt.Fprintln(stderr, "perfgate run:", err)
+		_, _ = fmt.Fprintln(stderr, runPrefix, err)
 		return 2
 	}
 
@@ -130,7 +133,7 @@ func measure(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		Client: &http.Client{Timeout: time.Minute},
 	})
 	if err != nil {
-		_, _ = fmt.Fprintln(stderr, "perfgate run:", err)
+		_, _ = fmt.Fprintln(stderr, runPrefix, err)
 		return 2
 	}
 	v := perf.Gate{Threshold: *threshold, Min: *minimum}.Judge(r)
@@ -138,7 +141,7 @@ func measure(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	_, _ = fmt.Fprint(stdout, report)
 	if *summary != "" {
 		if err := appendTo(*summary, report); err != nil {
-			_, _ = fmt.Fprintln(stderr, "perfgate run:", err)
+			_, _ = fmt.Fprintln(stderr, runPrefix, err)
 			return 2
 		}
 	}

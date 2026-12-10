@@ -222,34 +222,7 @@ func (g *Generator) implementedRequirements(b Boundary, exports map[string]expor
 	isProvider := b.Slug == g.shape.Provider
 
 	for i, c := range g.shape.Controls {
-		systems := g.answering(b, i, c)
-
-		byComponents := make([]oscal.ByComponent, 0, len(systems))
-		answered := map[string]bool{}
-		for j, s := range systems {
-			bc := oscal.ByComponent{
-				UUID:                 g.objectUUID("by-component", b.Slug, c.ID, s.Slug),
-				ComponentUuid:        g.componentUUID(b, s.Slug),
-				Description:          s.Name + " implements " + c.ID + ".",
-				ImplementationStatus: &oscal.ImplementationStatus{State: "implemented"},
-			}
-			if export, inherited := exports[c.ID]; inherited && j == 0 {
-				g.inheritedHalf(&bc, b, c, s, export, isProvider)
-			}
-			if g.shape.PerResponse {
-				// One response per component: the provider's export can move
-				// the system-level response onto a system that also lists c.
-				if answered[bc.ComponentUuid] {
-					continue
-				}
-				answered[bc.ComponentUuid] = true
-				if s.Slug == thisSystemSlug {
-					bc.Description = b.Name + " implements " + c.ID + " at the system level."
-				}
-			}
-			byComponents = append(byComponents, bc)
-		}
-
+		byComponents := g.byComponents(b, c, g.answering(b, i, c), exports, isProvider)
 		out = append(out, oscal.ImplementedRequirement{
 			UUID:         g.objectUUID("implemented-requirement", b.Slug, c.ID),
 			ControlId:    c.ID,
@@ -259,6 +232,37 @@ func (g *Generator) implementedRequirements(b Boundary, exports map[string]expor
 				PartyUuids: &[]string{g.rolePartyUUID(b, roleISO)},
 			}},
 		})
+	}
+	return out
+}
+
+// byComponents is control c's responses in boundary b, one per answering
+// system. The first carries the inherited half when c is exported.
+func (g *Generator) byComponents(b Boundary, c Control, systems []System, exports map[string]exportedHalf, isProvider bool) []oscal.ByComponent {
+	out := make([]oscal.ByComponent, 0, len(systems))
+	answered := map[string]bool{}
+	for j, s := range systems {
+		bc := oscal.ByComponent{
+			UUID:                 g.objectUUID("by-component", b.Slug, c.ID, s.Slug),
+			ComponentUuid:        g.componentUUID(b, s.Slug),
+			Description:          s.Name + " implements " + c.ID + ".",
+			ImplementationStatus: &oscal.ImplementationStatus{State: "implemented"},
+		}
+		if export, inherited := exports[c.ID]; inherited && j == 0 {
+			g.inheritedHalf(&bc, b, c, s, export, isProvider)
+		}
+		if g.shape.PerResponse {
+			// One response per component: the provider's export can move
+			// the system-level response onto a system that also lists c.
+			if answered[bc.ComponentUuid] {
+				continue
+			}
+			answered[bc.ComponentUuid] = true
+			if s.Slug == thisSystemSlug {
+				bc.Description = b.Name + " implements " + c.ID + " at the system level."
+			}
+		}
+		out = append(out, bc)
 	}
 	return out
 }

@@ -222,15 +222,8 @@ func Run(ctx context.Context, o Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	// A class with nothing to request could never reach its minimum.
-	planned := map[Class]int{}
-	for _, t := range targets {
-		planned[t.class]++
-	}
-	for _, c := range Classes {
-		if planned[c] == 0 {
-			return Result{}, fmt.Errorf("%w: nothing to request in the %v", ErrNothingToMeasure, c)
-		}
+	if err := covered(targets); err != nil {
+		return Result{}, err
 	}
 	r := Result{Samples: map[Class][]time.Duration{}, Personas: personas, Nodes: nodes, Concurrency: o.Concurrency}
 
@@ -243,19 +236,8 @@ func Run(ctx context.Context, o Options) (Result, error) {
 		}
 	}
 	for !enough(r.Samples, o.Min) {
-		for _, t := range targets {
-			if len(r.Samples[t.class]) >= o.Min {
-				continue
-			}
-			d, err := fetch(ctx, o, t)
-			if err != nil {
-				r.Failures = append(r.Failures, err.Error())
-				if len(r.Failures) > 100 {
-					return r, nil
-				}
-				continue
-			}
-			r.Samples[t.class] = append(r.Samples[t.class], d)
+		if sweep(ctx, o, targets, &r) {
+			return r, nil
 		}
 		if ctx.Err() != nil {
 			return r, ctx.Err()
@@ -265,6 +247,41 @@ func Run(ctx context.Context, o Options) (Result, error) {
 		r.Concurrent = concurrent(ctx, o, targets, &r)
 	}
 	return r, nil
+}
+
+// covered refuses a plan with a class it has nothing to request in: that
+// class could never reach its minimum.
+func covered(targets []target) error {
+	planned := map[Class]int{}
+	for _, t := range targets {
+		planned[t.class]++
+	}
+	for _, c := range Classes {
+		if planned[c] == 0 {
+			return fmt.Errorf("%w: nothing to request in the %v", ErrNothingToMeasure, c)
+		}
+	}
+	return nil
+}
+
+// sweep times one request for each target whose class is still short of Min.
+// It reports true when failures pass 100, and the run should stop.
+func sweep(ctx context.Context, o Options, targets []target, r *Result) bool {
+	for _, t := range targets {
+		if len(r.Samples[t.class]) >= o.Min {
+			continue
+		}
+		d, err := fetch(ctx, o, t)
+		if err != nil {
+			r.Failures = append(r.Failures, err.Error())
+			if len(r.Failures) > 100 {
+				return true
+			}
+			continue
+		}
+		r.Samples[t.class] = append(r.Samples[t.class], d)
+	}
+	return false
 }
 
 func enough(samples map[Class][]time.Duration, want int) bool {
@@ -288,36 +305,48 @@ func concurrent(ctx context.Context, o Options, targets []target, r *Result) map
 	if len(work) == 0 {
 		return out
 	}
-	var (
-		mu   sync.Mutex
-		wg   sync.WaitGroup
-		next int
-	)
-	total := o.Min * 2 // both date classes of the boundary
+	q := &queue{work: work, total: o.Min * 2} // both date classes of the boundary
+	var wg sync.WaitGroup
 	for range o.Concurrency {
 		wg.Go(func() {
-			for {
-				mu.Lock()
-				if next >= total {
-					mu.Unlock()
-					return
-				}
-				t := work[next%len(work)]
-				next++
-				mu.Unlock()
+			for t, ok := q.take(); ok; t, ok = q.take() {
 				d, err := fetch(ctx, o, t)
-				mu.Lock()
-				if err != nil {
-					r.Failures = append(r.Failures, err.Error())
-				} else {
-					out[t.class] = append(out[t.class], d)
-				}
-				mu.Unlock()
+				q.record(r, out, t, d, err)
 			}
 		})
 	}
 	wg.Wait()
 	return out
+}
+
+// queue hands concurrent clients their requests, total in all, cycling
+// through work, and records what comes back.
+type queue struct {
+	mu    sync.Mutex
+	work  []target
+	total int
+	next  int
+}
+
+func (q *queue) take() (target, bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.next >= q.total {
+		return target{}, false
+	}
+	t := q.work[q.next%len(q.work)]
+	q.next++
+	return t, true
+}
+
+func (q *queue) record(r *Result, out map[Class][]time.Duration, t target, d time.Duration, err error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if err != nil {
+		r.Failures = append(r.Failures, err.Error())
+		return
+	}
+	out[t.class] = append(out[t.class], d)
 }
 
 // fetch times one heat request, to the last byte of the body, then checks

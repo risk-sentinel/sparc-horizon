@@ -2,6 +2,7 @@ package fixtures
 
 import (
 	"bytes"
+	"strings"
 	"sync"
 	"testing"
 
@@ -142,6 +143,86 @@ func TestScaleBoundaryExercisesTheEngine(t *testing.T) {
 	}
 	if inherited == 0 || blockers == 0 || worsening == 0 {
 		t.Errorf("inherited %d, blockers %d, worsening %d: each must appear", inherited, blockers, worsening)
+	}
+}
+
+// A cell is worsening when evidence expires soon or a milestone falls due soon,
+// so the count above cannot tell the two apart. The drill-down's reasons can:
+// each cause must put controls down on its own somewhere in the scale
+// boundary, or the gate times a set that never exercises it.
+func TestScaleBoundaryDownForEachCause(t *testing.T) {
+	_, _, v := scaleView(t)
+	node := findNode(v.Tree().Root, ScaleBoundaryName)
+	expired, milestone := 0, 0
+	for _, p := range v.Personas() {
+		if p.NodeUUID == node {
+			expired, milestone = downCauses(t, v, p.PartyUUID, node)
+			break
+		}
+	}
+	t.Logf("down for expired evidence %d, for an open milestone %d", expired, milestone)
+	if expired == 0 {
+		t.Error("no control in the scale boundary is down because its evidence expired")
+	}
+	if milestone == 0 {
+		t.Error("no control in the scale boundary is down because a POA&M milestone is still open")
+	}
+}
+
+// downCauses counts, across the horizons the engine tests use, the controls
+// under a node down because their evidence expired and those down because a
+// POA&M milestone is past its date and still open, read from the drill-down's
+// reasons as a caller sees them.
+func downCauses(t *testing.T, v *view.View, party, node string) (expired, milestone int) {
+	t.Helper()
+	for _, d := range []int{0, 14, 30, 90} {
+		at := BaseDate.AddDate(0, 0, d)
+		h, ok := v.Heat(party, node, at)
+		if !ok {
+			t.Fatalf("no heat for %s at +%d", node, d)
+		}
+		for _, col := range h.Columns {
+			cell, ok := v.Cell(party, node, col, at)
+			if !ok {
+				continue
+			}
+			for _, c := range cell.Controls {
+				switch {
+				case strings.HasPrefix(c.Reason, "Evidence expires "):
+					expired++
+				case strings.HasPrefix(c.Reason, "POA&M milestone due "):
+					milestone++
+				}
+			}
+		}
+	}
+	return expired, milestone
+}
+
+// The committed fixtures exercise the same rule: summed over the boundaries,
+// some control is down for expired evidence and some for a milestone past its
+// date on an item fixed but not yet closed out.
+func TestFixturesDownForEachCause(t *testing.T) {
+	tr, err := New(keys.Namespace()).OSCAL()
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := view.New(view.LoadFiles(tr), view.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expired, milestone := 0, 0
+	for _, p := range v.Personas() {
+		if p.NodeType != string(tree.Boundary) {
+			continue
+		}
+		e, m := downCauses(t, v, p.PartyUUID, p.NodeUUID)
+		expired += e
+		milestone += m
+	}
+	t.Logf("down for expired evidence %d, for an open milestone %d", expired, milestone)
+	if expired == 0 || milestone == 0 {
+		t.Errorf("expired %d, milestone %d: the fixtures must exercise both", expired, milestone)
 	}
 }
 

@@ -1,6 +1,7 @@
 package fixtures
 
 import (
+	"slices"
 	"strconv"
 
 	oscal "github.com/defenseunicorns/go-oscal/src/types/oscal-1-2-3"
@@ -66,14 +67,8 @@ func (g *Generator) securityHubSource() keys.Source {
 	return keys.Source{UUID: g.securityHubCatalogUUID(), Vocabulary: canonical.VocabOpaque}
 }
 
-func providerBoundary() Boundary {
-	for _, b := range Boundaries {
-		if b.Slug == ProviderBoundarySlug {
-			return b
-		}
-	}
-	return Boundary{}
-}
+// providerBoundary is the fixture federation's provider.
+func providerBoundary() Boundary { return DefaultShape().provider() }
 
 // exportedHalf is the provider's side of an inherited control.
 type exportedHalf struct {
@@ -86,11 +81,11 @@ type exportedHalf struct {
 // exportedResponsibilities derives the provider's exports once, before any SSP
 // is built, because every consumer answers the same responsibility UUID.
 func (g *Generator) exportedResponsibilities() (map[string]exportedHalf, error) {
-	provider := providerBoundary()
+	provider := g.shape.provider()
 	component := g.componentUUID(provider, provider.Systems[0].Slug)
 	out := map[string]exportedHalf{}
 
-	for _, controlID := range InheritedControls {
+	for _, controlID := range g.shape.Inherited {
 		half, err := g.keys.Responsibility(g.sspUUID(provider), g.profileSource(), controlID, component, keys.HalfProvider)
 		if err != nil {
 			return nil, err
@@ -106,7 +101,7 @@ func (g *Generator) exportedResponsibilities() (map[string]exportedHalf, error) 
 }
 
 func (g *Generator) parties(b Boundary) []oscal.Party {
-	org := b.Org()
+	org := g.shape.org(b)
 	federation := g.federationPartyUUID()
 	orgParty := g.orgPartyUUID(org)
 
@@ -157,7 +152,20 @@ func (g *Generator) responsibleParties(b Boundary) []oscal.ResponsibleParty {
 }
 
 func (g *Generator) components(b Boundary) []oscal.SystemComponent {
-	out := make([]oscal.SystemComponent, 0, len(b.Systems)+1)
+	out := make([]oscal.SystemComponent, 0, len(b.Systems)+2)
+	if g.shape.PerResponse {
+		out = append(out, oscal.SystemComponent{
+			UUID:        g.componentUUID(b, thisSystemSlug),
+			Type:        thisSystemSlug,
+			Title:       b.Name,
+			Description: "The boundary as a whole: answers each control at the system level.",
+			Status:      oscal.SystemComponentStatus{State: "operational"},
+			ResponsibleRoles: &[]oscal.ResponsibleRole{{
+				RoleId:     roleSO,
+				PartyUuids: &[]string{g.rolePartyUUID(b, roleSO)},
+			}},
+		})
+	}
 	for _, s := range b.Systems {
 		out = append(out, oscal.SystemComponent{
 			UUID:        g.componentUUID(b, s.Slug),
@@ -210,29 +218,11 @@ func (g *Generator) inventory(b Boundary) []oscal.InventoryItem {
 // control lands on two components, chosen by position so the mapping is
 // deterministic and spread rather than random.
 func (g *Generator) implementedRequirements(b Boundary, exports map[string]exportedHalf) []oscal.ImplementedRequirement {
-	out := make([]oscal.ImplementedRequirement, 0, len(NISTControls))
-	isProvider := b.Slug == ProviderBoundarySlug
+	out := make([]oscal.ImplementedRequirement, 0, len(g.shape.Controls))
+	isProvider := b.Slug == g.shape.Provider
 
-	for i, c := range NISTControls {
-		systems := []System{b.Systems[i%len(b.Systems)]}
-		if len(b.Systems) > 1 {
-			systems = append(systems, b.Systems[(i+1)%len(b.Systems)])
-		}
-
-		byComponents := make([]oscal.ByComponent, 0, len(systems))
-		for j, s := range systems {
-			bc := oscal.ByComponent{
-				UUID:                 g.objectUUID("by-component", b.Slug, c.ID, s.Slug),
-				ComponentUuid:        g.componentUUID(b, s.Slug),
-				Description:          s.Name + " implements " + c.ID + ".",
-				ImplementationStatus: &oscal.ImplementationStatus{State: "implemented"},
-			}
-			if export, inherited := exports[c.ID]; inherited && j == 0 {
-				g.inheritedHalf(&bc, b, c, s, export, isProvider)
-			}
-			byComponents = append(byComponents, bc)
-		}
-
+	for i, c := range g.shape.Controls {
+		byComponents := g.byComponents(b, c, g.answering(b, i, c), exports, isProvider)
 		out = append(out, oscal.ImplementedRequirement{
 			UUID:         g.objectUUID("implemented-requirement", b.Slug, c.ID),
 			ControlId:    c.ID,
@@ -244,6 +234,58 @@ func (g *Generator) implementedRequirements(b Boundary, exports map[string]expor
 		})
 	}
 	return out
+}
+
+// byComponents is control c's responses in boundary b, one per answering
+// system. The first carries the inherited half when c is exported.
+func (g *Generator) byComponents(b Boundary, c Control, systems []System, exports map[string]exportedHalf, isProvider bool) []oscal.ByComponent {
+	out := make([]oscal.ByComponent, 0, len(systems))
+	answered := map[string]bool{}
+	for j, s := range systems {
+		bc := oscal.ByComponent{
+			UUID:                 g.objectUUID("by-component", b.Slug, c.ID, s.Slug),
+			ComponentUuid:        g.componentUUID(b, s.Slug),
+			Description:          s.Name + " implements " + c.ID + ".",
+			ImplementationStatus: &oscal.ImplementationStatus{State: "implemented"},
+		}
+		if export, inherited := exports[c.ID]; inherited && j == 0 {
+			g.inheritedHalf(&bc, b, c, s, export, isProvider)
+		}
+		if g.shape.PerResponse {
+			// One response per component: the provider's export can move
+			// the system-level response onto a system that also lists c.
+			if answered[bc.ComponentUuid] {
+				continue
+			}
+			answered[bc.ComponentUuid] = true
+			if s.Slug == thisSystemSlug {
+				bc.Description = b.Name + " implements " + c.ID + " at the system level."
+			}
+		}
+		out = append(out, bc)
+	}
+	return out
+}
+
+// answering is the systems that answer control c, the i-th of the profile, in
+// boundary b. Under the fixture rule, two systems chosen by position. Under
+// PerResponse, the boundary's this-system component, then every system whose
+// Controls lists c.
+func (g *Generator) answering(b Boundary, i int, c Control) []System {
+	if !g.shape.PerResponse {
+		systems := []System{b.Systems[i%len(b.Systems)]}
+		if len(b.Systems) > 1 {
+			systems = append(systems, b.Systems[(i+1)%len(b.Systems)])
+		}
+		return systems
+	}
+	systems := []System{{Slug: thisSystemSlug, Name: b.Name}}
+	for _, s := range b.Systems {
+		if slices.Contains(s.Controls, c.ID) {
+			systems = append(systems, s)
+		}
+	}
+	return systems
 }
 
 // inheritedHalf fills in one side of an inherited control: the provider
@@ -274,7 +316,7 @@ func (g *Generator) inheritedHalf(bc *oscal.ByComponent, b Boundary, c Control, 
 	bc.Inherited = &[]oscal.InheritedControlImplementation{{
 		UUID:         g.objectUUID("inherited", b.Slug, c.ID),
 		ProvidedUuid: export.ProvidedUUID,
-		Description:  "Inherited from " + providerBoundary().Name + ".",
+		Description:  "Inherited from " + g.shape.provider().Name + ".",
 	}}
 	bc.Satisfied = &[]oscal.SatisfiedControlImplementationResponsibility{{
 		UUID:               satisfied.UUID.String(),
@@ -284,7 +326,7 @@ func (g *Generator) inheritedHalf(bc *oscal.ByComponent, b Boundary, c Control, 
 }
 
 func (g *Generator) ssp(b Boundary, profileBytes, providerSSPBytes []byte, exports map[string]exportedHalf) oscal.OscalCompleteSchema {
-	org := b.Org()
+	org := g.shape.org(b)
 
 	meta := g.baseMetadata(b.Name + " system security plan")
 	parties := g.parties(b)
@@ -307,13 +349,13 @@ func (g *Generator) ssp(b Boundary, profileBytes, providerSSPBytes []byte, expor
 		Components:     g.components(b),
 		InventoryItems: opt(g.inventory(b)),
 	}
-	if b.Slug != ProviderBoundarySlug && providerSSPBytes != nil {
-		provider := providerBoundary()
+	if b.Slug != g.shape.Provider && providerSSPBytes != nil {
+		provider := g.shape.provider()
 		resources = append(resources, resourceFor(g.sspUUID(provider), provider.Name+" system security plan", "./ssp-"+provider.Slug+".json", sha256Hex(providerSSPBytes)))
 		implementation.LeveragedAuthorizations = &[]oscal.LeveragedAuthorization{{
 			UUID:           g.objectUUID("leveraged-authorization", b.Slug, provider.Slug),
 			Title:          provider.Name,
-			PartyUuid:      g.orgPartyUUID(provider.Org()),
+			PartyUuid:      g.orgPartyUUID(g.shape.org(provider)),
 			DateAuthorized: "2026-03-02",
 			Links: &[]oscal.Link{{
 				Href: "#" + g.sspUUID(provider),

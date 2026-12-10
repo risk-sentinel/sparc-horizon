@@ -1,6 +1,7 @@
 package fixtures
 
 import (
+	"slices"
 	"time"
 
 	oscal "github.com/defenseunicorns/go-oscal/src/types/oscal-1-2-3"
@@ -47,7 +48,7 @@ type judgement struct {
 
 func (g *Generator) judgements(b Boundary, artifacts []evidenceArtifact) []judgement {
 	scan, attestation := artifacts[0], artifacts[1]
-	out := make([]judgement, 0, len(NISTControls)+len(SecurityHubControls))
+	out := make([]judgement, 0, len(g.shape.Controls)+len(SecurityHubControls))
 
 	assess := func(c Control, source keys.Source, component, requirement string, manual bool) {
 		j := judgement{
@@ -86,11 +87,15 @@ func (g *Generator) judgements(b Boundary, artifacts []evidenceArtifact) []judge
 		out = append(out, j)
 	}
 
-	for i, c := range NISTControls {
-		assess(c, g.profileSource(),
-			g.componentUUID(b, b.Systems[i%len(b.Systems)].Slug),
-			g.objectUUID("implemented-requirement", b.Slug, c.ID),
-			manualControls[c.ID])
+	for i, c := range g.shape.Controls {
+		requirement := g.objectUUID("implemented-requirement", b.Slug, c.ID)
+		if !g.shape.PerResponse {
+			assess(c, g.profileSource(), g.componentUUID(b, b.Systems[i%len(b.Systems)].Slug), requirement, manualControls[c.ID])
+			continue
+		}
+		for _, component := range g.responseComponents(b, i, c) {
+			assess(c, g.profileSource(), component, requirement, manualControls[c.ID])
+		}
 	}
 	for _, c := range SecurityHubControls {
 		// The second authority reaches the boundary on the inherited platform
@@ -156,8 +161,13 @@ func (g *Generator) assess(b Boundary, artifacts []evidenceArtifact, sspBytes []
 	// The order below is load-bearing: the generator's random draws happen
 	// inside shortfall, one judgement at a time, and the committed fixtures
 	// depend on that sequence.
+	reviewed := map[string]bool{}
 	for _, j := range g.judgements(b, artifacts) {
-		assessedIDs = append(assessedIDs, j.control.ID)
+		// A control assessed on several components is reviewed once.
+		if !reviewed[j.control.ID] {
+			reviewed[j.control.ID] = true
+			assessedIDs = append(assessedIDs, j.control.ID)
+		}
 
 		obs, obsUUID, err := g.observation(b, j, ssp, origin, evidenceUUID)
 		if err != nil {
@@ -409,12 +419,12 @@ func (g *Generator) shortfall(b Boundary, j judgement, ssp, iso, ao string, orig
 	out.poamRisk = out.risk
 	out.poamRisk.Deadline = &deadline
 	out.poamRisk.Remediations = &[]oscal.Response{{
-		UUID:        g.objectUUID("remediation", b.Slug, j.control.ID),
+		UUID:        g.objectUUID(g.responseKey("remediation", b, j)...),
 		Lifecycle:   "planned",
 		Title:       "Remediate " + j.control.ID,
 		Description: "Planned remediation for " + j.control.ID + " on " + b.Name + ".",
 		Tasks: &[]oscal.Task{{
-			UUID:        g.objectUUID("milestone", b.Slug, j.control.ID),
+			UUID:        g.objectUUID(g.responseKey("milestone", b, j)...),
 			Type:        "milestone",
 			Title:       "Milestone: " + j.control.ID + " remediation complete",
 			Description: "The milestone the projection engine reads as open before its date.",
@@ -533,4 +543,37 @@ func (g *Generator) satisfied(b Boundary, j judgement, ssp string, origin []osca
 		return finding, nil, err
 	}
 	return finding, &part, nil
+}
+
+// responseComponents are the component UUIDs that answer control c, the i-th
+// of the profile, in boundary b under Shape.PerResponse: the components
+// implementedRequirements gives its by-components, in the same order, once
+// each.
+func (g *Generator) responseComponents(b Boundary, i int, c Control) []string {
+	provider := g.shape.provider()
+	exported := b.Slug == g.shape.Provider && slices.Contains(g.shape.Inherited, c.ID)
+	seen := map[string]bool{}
+	var out []string
+	for j, s := range g.answering(b, i, c) {
+		component := g.componentUUID(b, s.Slug)
+		if exported && j == 0 {
+			component = g.componentUUID(provider, provider.Systems[0].Slug)
+		}
+		if seen[component] {
+			continue
+		}
+		seen[component] = true
+		out = append(out, component)
+	}
+	return out
+}
+
+// responseKey names an object that exists once per shortfall: per control in
+// the fixture federation, which assesses each control once, and per control
+// and component under Shape.PerResponse, which assesses every response.
+func (g *Generator) responseKey(kind string, b Boundary, j judgement) []string {
+	if g.shape.PerResponse {
+		return []string{kind, b.Slug, j.control.ID, j.component}
+	}
+	return []string{kind, b.Slug, j.control.ID}
 }

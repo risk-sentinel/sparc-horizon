@@ -7,7 +7,7 @@
       "controlId": "ia-5",
       "component": "e0c4e151-6e8c-5bcf-8be5-eb674b498b2e",
       "state": "degraded",
-      "reason": "Inherited, and the provider's ia-5 is down at the 2026-10-15 horizon.",
+      "reason": "POA&M milestone due 2026-09-29 is still open at the 2026-10-15 horizon.",
       "expires": "2027-03-01",
       "blocksAto": false,
       "chain": "354402df-e1f7-58e8-bfcd-913abb1eacae"

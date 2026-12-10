@@ -15,8 +15,9 @@ import (
 // Every choice here comes from the deterministic sequence, consumed in a fixed
 // order, so the shape of the federation is stable while still varying enough
 // to exercise the projection engine: observations that expire inside each
-// horizon bucket, risks that block an ATO and risks that do not, and an
-// accepted risk whose condition expires.
+// horizon bucket, risks that block an ATO and risks that do not, an accepted
+// risk whose condition expires, and controls fixed but not yet closed out,
+// whose open milestone puts them down once a horizon passes its date.
 
 // assessed is one boundary's assessment plan, assessment-results and POA&M
 // documents.
@@ -44,7 +45,19 @@ type judgement struct {
 	evidence    evidenceArtifact
 	blocksATO   bool
 	accepted    bool
+	// remediating is a control the assessment found satisfied whose POA&M
+	// item is still open, due on milestone. Fixed is not closed: the item
+	// stays open until it is closed out, and past its milestone date the
+	// engine reads the control as down (CA-5).
+	remediating bool
+	milestone   time.Time
 }
+
+// remediatingEvery picks the controls left with an open POA&M item: every
+// remediatingEvery-th satisfied profile control whose evidence outlasts the
+// horizons. Chosen by position, not drawn, so the sequence the rest of the
+// fixtures depend on is untouched.
+const remediatingEvery = 8
 
 func (g *Generator) judgements(b Boundary, artifacts []evidenceArtifact) []judgement {
 	scan, attestation := artifacts[0], artifacts[1]
@@ -97,6 +110,7 @@ func (g *Generator) judgements(b Boundary, artifacts []evidenceArtifact) []judge
 			assess(c, g.profileSource(), component, requirement, manualControls[c.ID])
 		}
 	}
+	g.markRemediating(out)
 	for _, c := range SecurityHubControls {
 		// The second authority reaches the boundary on the inherited platform
 		// component, and its identifiers are not NIST's.
@@ -125,6 +139,26 @@ func (g *Generator) judgements(b Boundary, artifacts []evidenceArtifact) []judge
 		out[last].accepted = false
 	}
 	return out
+}
+
+// markRemediating leaves every remediatingEvery-th long-lived satisfied
+// judgement with an open milestone, due 5 to 86 days out, so the horizons
+// find some still ahead of their date and some past it. Long-lived evidence
+// keeps the milestone, not an expiry, the reason the control goes down.
+func (g *Generator) markRemediating(out []judgement) {
+	n := 0
+	for i := range out {
+		j := &out[i]
+		if !j.satisfied || j.expires.Before(days(120)) {
+			continue
+		}
+		n++
+		if n%remediatingEvery != 0 {
+			continue
+		}
+		j.remediating = true
+		j.milestone = days(5 + (n/remediatingEvery%10)*9)
+	}
 }
 
 func (g *Generator) assess(b Boundary, artifacts []evidenceArtifact, sspBytes []byte) (assessed, error) {
@@ -183,6 +217,14 @@ func (g *Generator) assess(b Boundary, artifacts []evidenceArtifact, sspBytes []
 			findings = append(findings, finding)
 			if part != nil {
 				attested = append(attested, *part)
+			}
+			if j.remediating {
+				risk, item, err := g.remediating(b, j, ssp, origin, obsUUID, finding.UUID)
+				if err != nil {
+					return assessed{}, err
+				}
+				poamRisks = append(poamRisks, risk)
+				poamItems = append(poamItems, item)
 			}
 			continue
 		}
@@ -543,6 +585,60 @@ func (g *Generator) satisfied(b Boundary, j judgement, ssp string, origin []osca
 		return finding, nil, err
 	}
 	return finding, &part, nil
+}
+
+// remediating is the POA&M side of a control fixed but not yet closed out: the
+// risk, still `remediating`, and its planned remediation with the milestone,
+// and the POA&M item naming the satisfied finding and its observation. The
+// assessment results carry no risk for it: the assessment found it satisfied.
+func (g *Generator) remediating(b Boundary, j judgement, ssp string, origin []oscal.Origin, obsUUID, findingUUID string) (oscal.Risk, oscal.PoamItem, error) {
+	risk, err := g.keys.Risk(ssp, j.source, j.control.ID, j.component, Period)
+	if err != nil {
+		return oscal.Risk{}, oscal.PoamItem{}, err
+	}
+	item, err := g.keys.POAMItem(ssp, j.source, j.control.ID, j.component, Period)
+	if err != nil {
+		return oscal.Risk{}, oscal.PoamItem{}, err
+	}
+	related := &[]oscal.RelatedObservation{{ObservationUuid: obsUUID}}
+	deadline := j.milestone
+	r := oscal.Risk{
+		UUID:                risk.UUID.String(),
+		Title:               j.control.ID + " remediation on " + b.Short,
+		Description:         "Remediation of " + j.control.ID + " is in place and passed reassessment; the item is not yet closed.",
+		Statement:           "Until the item is closed, " + b.Name + " still tracks " + j.control.ID + ".",
+		Status:              "remediating",
+		Props:               &[]oscal.Property{sparcProp(PropBlocksATO, boolValue(false))},
+		Origins:             &origin,
+		RelatedObservations: related,
+		Deadline:            &deadline,
+		Remediations: &[]oscal.Response{{
+			UUID:        g.objectUUID(g.responseKey("remediation", b, j)...),
+			Lifecycle:   "planned",
+			Title:       "Close out " + j.control.ID,
+			Description: "Verify and close the remediation of " + j.control.ID + " on " + b.Name + ".",
+			Tasks: &[]oscal.Task{{
+				UUID:        g.objectUUID(g.responseKey("milestone", b, j)...),
+				Type:        "milestone",
+				Title:       "Milestone: " + j.control.ID + " remediation closed",
+				Description: "The milestone the projection engine reads as open before its date.",
+				Timing:      &oscal.EventTiming{OnDate: &oscal.OnDateCondition{Date: deadline}},
+			}},
+		}},
+	}
+	return r, oscal.PoamItem{
+		UUID:                item.UUID.String(),
+		Title:               j.control.ID + " remediation",
+		Description:         "Remediation of " + j.control.ID + " on " + b.Name + ", fixed and awaiting close-out.",
+		RelatedFindings:     &[]oscal.RelatedFinding{{FindingUuid: findingUUID}},
+		RelatedRisks:        &[]oscal.AssociatedRisk{{RiskUuid: r.UUID}},
+		RelatedObservations: related,
+		Origins: &[]oscal.PoamItemOrigin{{Actors: []oscal.OriginActor{{
+			Type:      "party",
+			ActorUuid: origin[0].Actors[0].ActorUuid,
+			RoleId:    roleISO,
+		}}}},
+	}, nil
 }
 
 // responseComponents are the component UUIDs that answer control c, the i-th

@@ -481,26 +481,44 @@ func (g *Generator) shortfall(b Boundary, j judgement, ssp, iso, ao string, orig
 	deadline := days(45 + g.rng.intn(120))
 	out.poamRisk = out.risk
 	out.poamRisk.Deadline = &deadline
-	out.poamRisk.Remediations = &[]oscal.Response{{
+	out.poamRisk.Remediations = g.plannedRemediation(b, j, deadline,
+		"Remediate "+j.control.ID,
+		"Planned remediation for "+j.control.ID+" on "+b.Name+".",
+		"Milestone: "+j.control.ID+" remediation complete")
+
+	out.item = poamItem(item.UUID.String(), finding.UUID.String(), risk.UUID.String(), iso, related,
+		j.control.ID+" remediation",
+		"Tracked remediation of the "+j.control.ID+" finding on "+b.Name+".")
+	return out, nil
+}
+
+// plannedRemediation is a risk's planned remediation, with its one milestone
+// due on deadline.
+func (g *Generator) plannedRemediation(b Boundary, j judgement, deadline time.Time, title, description, milestone string) *[]oscal.Response {
+	return &[]oscal.Response{{
 		UUID:        g.objectUUID(g.responseKey("remediation", b, j)...),
 		Lifecycle:   "planned",
-		Title:       "Remediate " + j.control.ID,
-		Description: "Planned remediation for " + j.control.ID + " on " + b.Name + ".",
+		Title:       title,
+		Description: description,
 		Tasks: &[]oscal.Task{{
 			UUID:        g.objectUUID(g.responseKey("milestone", b, j)...),
 			Type:        "milestone",
-			Title:       "Milestone: " + j.control.ID + " remediation complete",
+			Title:       milestone,
 			Description: "The milestone the projection engine reads as open before its date.",
 			Timing:      &oscal.EventTiming{OnDate: &oscal.OnDateCondition{Date: deadline}},
 		}},
 	}}
+}
 
-	out.item = oscal.PoamItem{
-		UUID:                item.UUID.String(),
-		Title:               j.control.ID + " remediation",
-		Description:         "Tracked remediation of the " + j.control.ID + " finding on " + b.Name + ".",
-		RelatedFindings:     &[]oscal.RelatedFinding{{FindingUuid: finding.UUID.String()}},
-		RelatedRisks:        &[]oscal.AssociatedRisk{{RiskUuid: risk.UUID.String()}},
+// poamItem is a POA&M item naming its finding, risk and observations, opened
+// by the ISO.
+func poamItem(uuid, findingUUID, riskUUID, iso string, related *[]oscal.RelatedObservation, title, description string) oscal.PoamItem {
+	return oscal.PoamItem{
+		UUID:                uuid,
+		Title:               title,
+		Description:         description,
+		RelatedFindings:     &[]oscal.RelatedFinding{{FindingUuid: findingUUID}},
+		RelatedRisks:        &[]oscal.AssociatedRisk{{RiskUuid: riskUUID}},
 		RelatedObservations: related,
 		Origins: &[]oscal.PoamItemOrigin{{Actors: []oscal.OriginActor{{
 			Type:      "party",
@@ -508,7 +526,6 @@ func (g *Generator) shortfall(b Boundary, j judgement, ssp, iso, ao string, orig
 			RoleId:    roleISO,
 		}}}},
 	}
-	return out, nil
 }
 
 // acceptance is what an accepted risk carries: the condition that reopens it,
@@ -633,33 +650,14 @@ func (g *Generator) remediating(b Boundary, j judgement, ssp string, origin []os
 		Origins:             &origin,
 		RelatedObservations: related,
 		Deadline:            &deadline,
-		Remediations: &[]oscal.Response{{
-			UUID:        g.objectUUID(g.responseKey("remediation", b, j)...),
-			Lifecycle:   "planned",
-			Title:       "Close out " + j.control.ID,
-			Description: "Verify and close the remediation of " + j.control.ID + " on " + b.Name + ".",
-			Tasks: &[]oscal.Task{{
-				UUID:        g.objectUUID(g.responseKey("milestone", b, j)...),
-				Type:        "milestone",
-				Title:       "Milestone: " + j.control.ID + " remediation closed",
-				Description: "The milestone the projection engine reads as open before its date.",
-				Timing:      &oscal.EventTiming{OnDate: &oscal.OnDateCondition{Date: deadline}},
-			}},
-		}},
+		Remediations: g.plannedRemediation(b, j, deadline,
+			"Close out "+j.control.ID,
+			"Verify and close the remediation of "+j.control.ID+" on "+b.Name+".",
+			"Milestone: "+j.control.ID+" remediation closed"),
 	}
-	return r, oscal.PoamItem{
-		UUID:                item.UUID.String(),
-		Title:               j.control.ID + " remediation",
-		Description:         "Remediation of " + j.control.ID + " on " + b.Name + ", fixed and awaiting close-out.",
-		RelatedFindings:     &[]oscal.RelatedFinding{{FindingUuid: findingUUID}},
-		RelatedRisks:        &[]oscal.AssociatedRisk{{RiskUuid: r.UUID}},
-		RelatedObservations: related,
-		Origins: &[]oscal.PoamItemOrigin{{Actors: []oscal.OriginActor{{
-			Type:      "party",
-			ActorUuid: origin[0].Actors[0].ActorUuid,
-			RoleId:    roleISO,
-		}}}},
-	}, nil
+	return r, poamItem(item.UUID.String(), findingUUID, r.UUID, origin[0].Actors[0].ActorUuid, related,
+		j.control.ID+" remediation",
+		"Remediation of "+j.control.ID+" on "+b.Name+", fixed and awaiting close-out."), nil
 }
 
 // responseComponents are the component UUIDs that answer control c, the i-th

@@ -180,17 +180,10 @@ func (g *Generator) assess(b Boundary, artifacts []evidenceArtifact, sspBytes []
 		resourceFor(ssp, b.Name+" system security plan", "./ssp-"+b.Slug+".json", sha256Hex(sspBytes)),
 	)
 
-	var (
-		observations []oscal.Observation
-		findings     []oscal.Finding
-		risks        []oscal.Risk
-		poamRisks    []oscal.Risk
-		attested     []oscal.AssessmentPart
-		assessedIDs  []string
-	)
+	var assessedIDs []string
 	// poam-items is a required field, so it is an empty list rather than a
 	// nil slice: a nil one marshals to null and makes the document invalid.
-	poamItems := []oscal.PoamItem{}
+	e := &emitted{poamItems: []oscal.PoamItem{}}
 
 	// The order below is load-bearing: the generator's random draws happen
 	// inside shortfall, one judgement at a time, and the committed fixtures
@@ -207,39 +200,18 @@ func (g *Generator) assess(b Boundary, artifacts []evidenceArtifact, sspBytes []
 		if err != nil {
 			return assessed{}, err
 		}
-		observations = append(observations, obs)
+		e.observations = append(e.observations, obs)
 
 		if j.satisfied {
-			finding, part, err := g.satisfied(b, j, ssp, origin, obsUUID)
-			if err != nil {
-				return assessed{}, err
-			}
-			findings = append(findings, finding)
-			if part != nil {
-				attested = append(attested, *part)
-			}
-			if j.remediating {
-				risk, item, err := g.remediating(b, j, ssp, origin, obsUUID, finding.UUID)
-				if err != nil {
-					return assessed{}, err
-				}
-				poamRisks = append(poamRisks, risk)
-				poamItems = append(poamItems, item)
-			}
-			continue
+			err = g.emitSatisfied(e, b, j, ssp, origin, obsUUID)
+		} else {
+			err = g.emitShortfall(e, b, j, ssp, iso, ao, origin, obsUUID)
 		}
-
-		sf, err := g.shortfall(b, j, ssp, iso, ao, origin, obsUUID)
 		if err != nil {
 			return assessed{}, err
 		}
-		findings = append(findings, sf.finding)
-		risks = append(risks, sf.risk)
-		poamRisks = append(poamRisks, sf.poamRisk)
-		poamItems = append(poamItems, sf.item)
 	}
-
-	result := g.result(b, iso, assessedIDs, observations, findings, risks, attested)
+	result := g.result(b, iso, assessedIDs, e.observations, e.findings, e.risks, e.attested)
 
 	arResources := resources
 	return assessed{
@@ -256,13 +228,63 @@ func (g *Generator) assess(b Boundary, artifacts []evidenceArtifact, sspBytes []
 			Metadata:  g.assessmentMetadata(b, b.Name+" plan of action and milestones "+Period),
 			ImportSsp: &oscal.ImportSsp{Href: "#" + ssp},
 			SystemId:  &oscal.SystemId{ID: b.Slug, IdentifierType: NamespaceSPARC + "/slug"},
-			Risks:     opt(poamRisks),
-			PoamItems: poamItems,
+			Risks:     opt(e.poamRisks),
+			PoamItems: e.poamItems,
 			BackMatter: &oscal.BackMatter{Resources: &[]oscal.Resource{
 				resourceFor(ssp, b.Name+" system security plan", "./ssp-"+b.Slug+".json", sha256Hex(sspBytes)),
 			}},
 		}},
 	}, nil
+}
+
+// emitted is what a boundary's judgements produce, in judgement order: the
+// assessment results' observations, findings, risks and attestations, and the
+// POA&M's risks and items.
+type emitted struct {
+	observations []oscal.Observation
+	findings     []oscal.Finding
+	risks        []oscal.Risk
+	poamRisks    []oscal.Risk
+	poamItems    []oscal.PoamItem
+	attested     []oscal.AssessmentPart
+}
+
+// emitSatisfied records a satisfied judgement: its finding, the ISO's
+// attestation for a manual control, and the open POA&M item of a control
+// fixed but not yet closed out. No draw.
+func (g *Generator) emitSatisfied(e *emitted, b Boundary, j judgement, ssp string, origin []oscal.Origin, obsUUID string) error {
+	finding, part, err := g.satisfied(b, j, ssp, origin, obsUUID)
+	if err != nil {
+		return err
+	}
+	e.findings = append(e.findings, finding)
+	if part != nil {
+		e.attested = append(e.attested, *part)
+	}
+	if !j.remediating {
+		return nil
+	}
+	risk, item, err := g.remediating(b, j, ssp, origin, obsUUID, finding.UUID)
+	if err != nil {
+		return err
+	}
+	e.poamRisks = append(e.poamRisks, risk)
+	e.poamItems = append(e.poamItems, item)
+	return nil
+}
+
+// emitShortfall records an unsatisfied judgement's whole chain. The draws
+// happen here.
+func (g *Generator) emitShortfall(e *emitted, b Boundary, j judgement, ssp, iso, ao string, origin []oscal.Origin, obsUUID string) error {
+	sf, err := g.shortfall(b, j, ssp, iso, ao, origin, obsUUID)
+	if err != nil {
+		return err
+	}
+	e.findings = append(e.findings, sf.finding)
+	e.risks = append(e.risks, sf.risk)
+	e.poamRisks = append(e.poamRisks, sf.poamRisk)
+	e.poamItems = append(e.poamItems, sf.item)
+	return nil
 }
 
 // result is the one assessment result for the period: the controls reviewed,

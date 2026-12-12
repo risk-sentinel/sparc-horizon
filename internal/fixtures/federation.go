@@ -74,6 +74,9 @@ type System struct {
 	Name    string
 	Type    string
 	Purpose string
+	// Controls are the controls this system answers for, under
+	// Shape.PerResponse. The fixture federation leaves it empty.
+	Controls []string
 }
 
 // Boundary is one authorization boundary: one SSP, one assessment-results

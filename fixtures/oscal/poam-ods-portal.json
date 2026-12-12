@@ -123,6 +123,37 @@
     },
     "poam-items": [
       {
+        "description": "Remediation of ia-5 on Public Portal, fixed and awaiting close-out.",
+        "origins": [
+          {
+            "actors": [
+              {
+                "actor-uuid": "568bd57d-85a9-57fc-a41e-2356ed92c9ed",
+                "role-id": "information-system-security-officer",
+                "type": "party"
+              }
+            ]
+          }
+        ],
+        "related-findings": [
+          {
+            "finding-uuid": "e2fa2ce6-e0e6-5a5c-a1e3-f84703fca409"
+          }
+        ],
+        "related-observations": [
+          {
+            "observation-uuid": "fa1e1075-6e88-50c7-b857-989aaf5612d0"
+          }
+        ],
+        "related-risks": [
+          {
+            "risk-uuid": "6e0a74a2-6d8d-5a51-b7bb-2aaea490758a"
+          }
+        ],
+        "title": "ia-5 remediation",
+        "uuid": "77ab022e-bf0a-5804-acdd-23df713c8ce4"
+      },
+      {
         "description": "Tracked remediation of the EC2.2 finding on Public Portal.",
         "origins": [
           {
@@ -155,6 +186,58 @@
       }
     ],
     "risks": [
+      {
+        "deadline": "2026-09-29T00:00:00Z",
+        "description": "Remediation of ia-5 is in place and passed reassessment; the item is not yet closed.",
+        "origins": [
+          {
+            "actors": [
+              {
+                "actor-uuid": "568bd57d-85a9-57fc-a41e-2356ed92c9ed",
+                "role-id": "information-system-security-officer",
+                "type": "party"
+              }
+            ]
+          }
+        ],
+        "props": [
+          {
+            "name": "blocks-ato",
+            "ns": "https://sparc.risk-sentinel.org/ns",
+            "value": "false"
+          }
+        ],
+        "related-observations": [
+          {
+            "observation-uuid": "fa1e1075-6e88-50c7-b857-989aaf5612d0"
+          }
+        ],
+        "remediations": [
+          {
+            "description": "Verify and close the remediation of ia-5 on Public Portal.",
+            "lifecycle": "planned",
+            "tasks": [
+              {
+                "description": "The milestone the projection engine reads as open before its date.",
+                "timing": {
+                  "on-date": {
+                    "date": "2026-09-29T00:00:00Z"
+                  }
+                },
+                "title": "Milestone: ia-5 remediation closed",
+                "type": "milestone",
+                "uuid": "17035fce-3f00-5556-a9be-93baad4faf65"
+              }
+            ],
+            "title": "Close out ia-5",
+            "uuid": "fd9dcac9-0947-5760-93d5-bbcb47562264"
+          }
+        ],
+        "statement": "Until the item is closed, Public Portal still tracks ia-5.",
+        "status": "remediating",
+        "title": "ia-5 remediation on PORTAL",
+        "uuid": "6e0a74a2-6d8d-5a51-b7bb-2aaea490758a"
+      },
       {
         "deadline": "2026-12-21T00:00:00Z",
         "description": "Residual risk from the EC2.2 finding.",

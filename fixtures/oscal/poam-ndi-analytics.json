@@ -123,6 +123,37 @@
     },
     "poam-items": [
       {
+        "description": "Remediation of sc-7 on Analytics Workbench, fixed and awaiting close-out.",
+        "origins": [
+          {
+            "actors": [
+              {
+                "actor-uuid": "d20f3e32-7495-5a92-b6ae-25c67507dc44",
+                "role-id": "information-system-security-officer",
+                "type": "party"
+              }
+            ]
+          }
+        ],
+        "related-findings": [
+          {
+            "finding-uuid": "97e2e182-0a2b-553c-952d-6b5ec696bfad"
+          }
+        ],
+        "related-observations": [
+          {
+            "observation-uuid": "199a9956-ed37-534a-9057-0372691f8d61"
+          }
+        ],
+        "related-risks": [
+          {
+            "risk-uuid": "634c9a48-e307-5d1c-b946-660f62608734"
+          }
+        ],
+        "title": "sc-7 remediation",
+        "uuid": "ad937616-0ce7-5438-8c8d-f2e86df1bc00"
+      },
+      {
         "description": "Tracked remediation of the S3.5 finding on Analytics Workbench.",
         "origins": [
           {
@@ -155,6 +186,58 @@
       }
     ],
     "risks": [
+      {
+        "deadline": "2026-09-29T00:00:00Z",
+        "description": "Remediation of sc-7 is in place and passed reassessment; the item is not yet closed.",
+        "origins": [
+          {
+            "actors": [
+              {
+                "actor-uuid": "d20f3e32-7495-5a92-b6ae-25c67507dc44",
+                "role-id": "information-system-security-officer",
+                "type": "party"
+              }
+            ]
+          }
+        ],
+        "props": [
+          {
+            "name": "blocks-ato",
+            "ns": "https://sparc.risk-sentinel.org/ns",
+            "value": "false"
+          }
+        ],
+        "related-observations": [
+          {
+            "observation-uuid": "199a9956-ed37-534a-9057-0372691f8d61"
+          }
+        ],
+        "remediations": [
+          {
+            "description": "Verify and close the remediation of sc-7 on Analytics Workbench.",
+            "lifecycle": "planned",
+            "tasks": [
+              {
+                "description": "The milestone the projection engine reads as open before its date.",
+                "timing": {
+                  "on-date": {
+                    "date": "2026-09-29T00:00:00Z"
+                  }
+                },
+                "title": "Milestone: sc-7 remediation closed",
+                "type": "milestone",
+                "uuid": "230ce0ca-7f0b-5e32-a95b-4c7c5da1166a"
+              }
+            ],
+            "title": "Close out sc-7",
+            "uuid": "01fd348e-6d36-56ae-85f1-c516bd129041"
+          }
+        ],
+        "statement": "Until the item is closed, Analytics Workbench still tracks sc-7.",
+        "status": "remediating",
+        "title": "sc-7 remediation on WORKBENCH",
+        "uuid": "634c9a48-e307-5d1c-b946-660f62608734"
+      },
       {
         "deadline": "2027-02-03T00:00:00Z",
         "description": "Residual risk from the S3.5 finding.",

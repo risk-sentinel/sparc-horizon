@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to the beads board, which hold
 to [`security_baseline.md`](security_baseline.md), which holds the baseline and
 sequencing, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-05 (#19, P2-4b). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-09 (#19, P2-6). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,24 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-09 — #19 (P2-6, performance gate) — `feature/19_perf_gate`
+
+**In flight:** the branch until the PR opens; the card (P2-6, under the P2 card) holds the plan and the measurements. **After the merge:** add `Performance gate (heat p95)` to ruleset 23700346 (the owner's action), as with the audit checks.
+
+**Owner ruling, 2026-12-09 (what "10,000 controls" means):** control responses in one small boundary, not controls across a federation. A Moderate boundary is about 650 control parts (parents plus enhancements), High about 1,045; a small production boundary has 600-800 components; component controls times components, plus the system level, is about 10,000.
+
+**Chosen here:**
+- **The tiers are the boundary and the nodes above it.** The plan split boundary from system, but a system node has no heat: it is a row in its boundary's. Found by the first run, which the gate failed loudly with 404s.
+- **The gate checks each heat's rows against the tree**, outside the timed span, so a fast 200 with an empty body cannot pass.
+
+**Rejected:**
+- A second, scale-only generator. One generator with a `Shape` keeps one source of OSCAL shape; the default shape's output is unchanged byte for byte.
+- Serving the scale set at today's date. The evidence would expire a little more every day and the gate would drift toward an all-red set; it serves at the generator's base date instead.
+
+**Measured locally, 2026-12-09:** p95 is 1.5 ms (stored) and 4.2 ms (live) for the boundary, against the image. The margin is wide, so a regression would have to be large to trip it; the gate's value is catching that, and the recompute audit over the same set.
 
 ---
 

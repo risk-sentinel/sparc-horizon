@@ -216,6 +216,37 @@
         "uuid": "a5463f5e-017d-5ce4-b593-c8f311bb623e"
       },
       {
+        "description": "Remediation of si-7 on Grants Platform, fixed and awaiting close-out.",
+        "origins": [
+          {
+            "actors": [
+              {
+                "actor-uuid": "2ee39e09-fc22-50f9-ad38-ff397563e967",
+                "role-id": "information-system-security-officer",
+                "type": "party"
+              }
+            ]
+          }
+        ],
+        "related-findings": [
+          {
+            "finding-uuid": "04bb3fb2-ca95-556b-85f4-b5158505b06a"
+          }
+        ],
+        "related-observations": [
+          {
+            "observation-uuid": "2f5e0f64-d091-5be6-bb0f-cfe30c2e95db"
+          }
+        ],
+        "related-risks": [
+          {
+            "risk-uuid": "35c6002b-8a5c-5dd1-a6a1-4fe72a6b15bd"
+          }
+        ],
+        "title": "si-7 remediation",
+        "uuid": "ab73ec5d-b6fc-5b20-bc4b-4681966bdfa0"
+      },
+      {
         "description": "Tracked remediation of the IAM.4 finding on Grants Platform.",
         "origins": [
           {
@@ -434,6 +465,58 @@
         "status": "open",
         "title": "sc-28 shortfall on GRANTS",
         "uuid": "725a072d-f698-54a2-8fbc-75a6cf27b054"
+      },
+      {
+        "deadline": "2026-09-29T00:00:00Z",
+        "description": "Remediation of si-7 is in place and passed reassessment; the item is not yet closed.",
+        "origins": [
+          {
+            "actors": [
+              {
+                "actor-uuid": "2ee39e09-fc22-50f9-ad38-ff397563e967",
+                "role-id": "information-system-security-officer",
+                "type": "party"
+              }
+            ]
+          }
+        ],
+        "props": [
+          {
+            "name": "blocks-ato",
+            "ns": "https://sparc.risk-sentinel.org/ns",
+            "value": "false"
+          }
+        ],
+        "related-observations": [
+          {
+            "observation-uuid": "2f5e0f64-d091-5be6-bb0f-cfe30c2e95db"
+          }
+        ],
+        "remediations": [
+          {
+            "description": "Verify and close the remediation of si-7 on Grants Platform.",
+            "lifecycle": "planned",
+            "tasks": [
+              {
+                "description": "The milestone the projection engine reads as open before its date.",
+                "timing": {
+                  "on-date": {
+                    "date": "2026-09-29T00:00:00Z"
+                  }
+                },
+                "title": "Milestone: si-7 remediation closed",
+                "type": "milestone",
+                "uuid": "48837564-34f1-5f8b-b0d6-3cad3608c361"
+              }
+            ],
+            "title": "Close out si-7",
+            "uuid": "1d895e03-dfb3-5cc7-92fa-5bd994a3a2b0"
+          }
+        ],
+        "statement": "Until the item is closed, Grants Platform still tracks si-7.",
+        "status": "remediating",
+        "title": "si-7 remediation on GRANTS",
+        "uuid": "35c6002b-8a5c-5dd1-a6a1-4fe72a6b15bd"
       },
       {
         "deadline": "2026-12-02T00:00:00Z",

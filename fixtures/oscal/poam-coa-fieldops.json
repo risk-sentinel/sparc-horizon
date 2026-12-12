@@ -183,6 +183,37 @@
         ],
         "title": "sc-7 remediation",
         "uuid": "a74a651e-0b94-5fc1-8e1f-f26e78cadb70"
+      },
+      {
+        "description": "Remediation of si-7 on Field Operations, fixed and awaiting close-out.",
+        "origins": [
+          {
+            "actors": [
+              {
+                "actor-uuid": "ede17861-8582-5239-b66e-cde0b634932f",
+                "role-id": "information-system-security-officer",
+                "type": "party"
+              }
+            ]
+          }
+        ],
+        "related-findings": [
+          {
+            "finding-uuid": "8c659927-6ac7-50fd-a1e9-b299b0f8b84c"
+          }
+        ],
+        "related-observations": [
+          {
+            "observation-uuid": "1d9406d0-a554-5f04-9238-8967589e02b9"
+          }
+        ],
+        "related-risks": [
+          {
+            "risk-uuid": "f65a1aa7-723e-51d2-ac51-afda1f8fb32f"
+          }
+        ],
+        "title": "si-7 remediation",
+        "uuid": "ee47720a-bad2-5db0-bf08-6eb76490fbfe"
       }
     ],
     "risks": [
@@ -316,6 +347,58 @@
         "status": "deviation-approved",
         "title": "sc-7 shortfall on FIELDOPS",
         "uuid": "512f847c-cd67-5c67-a99f-f2b9d453476b"
+      },
+      {
+        "deadline": "2026-09-29T00:00:00Z",
+        "description": "Remediation of si-7 is in place and passed reassessment; the item is not yet closed.",
+        "origins": [
+          {
+            "actors": [
+              {
+                "actor-uuid": "ede17861-8582-5239-b66e-cde0b634932f",
+                "role-id": "information-system-security-officer",
+                "type": "party"
+              }
+            ]
+          }
+        ],
+        "props": [
+          {
+            "name": "blocks-ato",
+            "ns": "https://sparc.risk-sentinel.org/ns",
+            "value": "false"
+          }
+        ],
+        "related-observations": [
+          {
+            "observation-uuid": "1d9406d0-a554-5f04-9238-8967589e02b9"
+          }
+        ],
+        "remediations": [
+          {
+            "description": "Verify and close the remediation of si-7 on Field Operations.",
+            "lifecycle": "planned",
+            "tasks": [
+              {
+                "description": "The milestone the projection engine reads as open before its date.",
+                "timing": {
+                  "on-date": {
+                    "date": "2026-09-29T00:00:00Z"
+                  }
+                },
+                "title": "Milestone: si-7 remediation closed",
+                "type": "milestone",
+                "uuid": "7142a172-8bb4-590d-8b6e-532f166b6d47"
+              }
+            ],
+            "title": "Close out si-7",
+            "uuid": "cc516f8f-67b4-50e2-b41d-8377de70bc44"
+          }
+        ],
+        "statement": "Until the item is closed, Field Operations still tracks si-7.",
+        "status": "remediating",
+        "title": "si-7 remediation on FIELDOPS",
+        "uuid": "f65a1aa7-723e-51d2-ac51-afda1f8fb32f"
       }
     ],
     "system-id": {

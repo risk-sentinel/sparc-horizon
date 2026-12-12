@@ -15,8 +15,9 @@ import (
 // Every choice here comes from the deterministic sequence, consumed in a fixed
 // order, so the shape of the federation is stable while still varying enough
 // to exercise the projection engine: observations that expire inside each
-// horizon bucket, risks that block an ATO and risks that do not, and an
-// accepted risk whose condition expires.
+// horizon bucket, risks that block an ATO and risks that do not, an accepted
+// risk whose condition expires, and controls fixed but not yet closed out,
+// whose open milestone puts them down once a horizon passes its date.
 
 // assessed is one boundary's assessment plan, assessment-results and POA&M
 // documents.
@@ -44,7 +45,19 @@ type judgement struct {
 	evidence    evidenceArtifact
 	blocksATO   bool
 	accepted    bool
+	// remediating is a control the assessment found satisfied whose POA&M
+	// item is still open, due on milestone. Fixed is not closed: the item
+	// stays open until it is closed out, and past its milestone date the
+	// engine reads the control as down (CA-5).
+	remediating bool
+	milestone   time.Time
 }
+
+// remediatingEvery picks the controls left with an open POA&M item: every
+// remediatingEvery-th satisfied profile control whose evidence outlasts the
+// horizons. Chosen by position, not drawn, so the sequence the rest of the
+// fixtures depend on is untouched.
+const remediatingEvery = 8
 
 func (g *Generator) judgements(b Boundary, artifacts []evidenceArtifact) []judgement {
 	scan, attestation := artifacts[0], artifacts[1]
@@ -97,6 +110,7 @@ func (g *Generator) judgements(b Boundary, artifacts []evidenceArtifact) []judge
 			assess(c, g.profileSource(), component, requirement, manualControls[c.ID])
 		}
 	}
+	g.markRemediating(out)
 	for _, c := range SecurityHubControls {
 		// The second authority reaches the boundary on the inherited platform
 		// component, and its identifiers are not NIST's.
@@ -127,6 +141,26 @@ func (g *Generator) judgements(b Boundary, artifacts []evidenceArtifact) []judge
 	return out
 }
 
+// markRemediating leaves every remediatingEvery-th long-lived satisfied
+// judgement with an open milestone, due 5 to 86 days out, so the horizons
+// find some still ahead of their date and some past it. Long-lived evidence
+// keeps the milestone, not an expiry, the reason the control goes down.
+func (g *Generator) markRemediating(out []judgement) {
+	n := 0
+	for i := range out {
+		j := &out[i]
+		if !j.satisfied || j.expires.Before(days(120)) {
+			continue
+		}
+		n++
+		if n%remediatingEvery != 0 {
+			continue
+		}
+		j.remediating = true
+		j.milestone = days(5 + (n/remediatingEvery%10)*9)
+	}
+}
+
 func (g *Generator) assess(b Boundary, artifacts []evidenceArtifact, sspBytes []byte) (assessed, error) {
 	ssp := g.sspUUID(b)
 	iso := g.rolePartyUUID(b, roleISO)
@@ -146,17 +180,10 @@ func (g *Generator) assess(b Boundary, artifacts []evidenceArtifact, sspBytes []
 		resourceFor(ssp, b.Name+" system security plan", "./ssp-"+b.Slug+".json", sha256Hex(sspBytes)),
 	)
 
-	var (
-		observations []oscal.Observation
-		findings     []oscal.Finding
-		risks        []oscal.Risk
-		poamRisks    []oscal.Risk
-		attested     []oscal.AssessmentPart
-		assessedIDs  []string
-	)
+	var assessedIDs []string
 	// poam-items is a required field, so it is an empty list rather than a
 	// nil slice: a nil one marshals to null and makes the document invalid.
-	poamItems := []oscal.PoamItem{}
+	e := &emitted{poamItems: []oscal.PoamItem{}}
 
 	// The order below is load-bearing: the generator's random draws happen
 	// inside shortfall, one judgement at a time, and the committed fixtures
@@ -173,31 +200,18 @@ func (g *Generator) assess(b Boundary, artifacts []evidenceArtifact, sspBytes []
 		if err != nil {
 			return assessed{}, err
 		}
-		observations = append(observations, obs)
+		e.observations = append(e.observations, obs)
 
 		if j.satisfied {
-			finding, part, err := g.satisfied(b, j, ssp, origin, obsUUID)
-			if err != nil {
-				return assessed{}, err
-			}
-			findings = append(findings, finding)
-			if part != nil {
-				attested = append(attested, *part)
-			}
-			continue
+			err = g.emitSatisfied(e, b, j, ssp, origin, obsUUID)
+		} else {
+			err = e.addShortfall(g.shortfall(b, j, ssp, iso, ao, origin, obsUUID))
 		}
-
-		sf, err := g.shortfall(b, j, ssp, iso, ao, origin, obsUUID)
 		if err != nil {
 			return assessed{}, err
 		}
-		findings = append(findings, sf.finding)
-		risks = append(risks, sf.risk)
-		poamRisks = append(poamRisks, sf.poamRisk)
-		poamItems = append(poamItems, sf.item)
 	}
-
-	result := g.result(b, iso, assessedIDs, observations, findings, risks, attested)
+	result := g.result(b, iso, assessedIDs, e.observations, e.findings, e.risks, e.attested)
 
 	arResources := resources
 	return assessed{
@@ -214,13 +228,62 @@ func (g *Generator) assess(b Boundary, artifacts []evidenceArtifact, sspBytes []
 			Metadata:  g.assessmentMetadata(b, b.Name+" plan of action and milestones "+Period),
 			ImportSsp: &oscal.ImportSsp{Href: "#" + ssp},
 			SystemId:  &oscal.SystemId{ID: b.Slug, IdentifierType: NamespaceSPARC + "/slug"},
-			Risks:     opt(poamRisks),
-			PoamItems: poamItems,
+			Risks:     opt(e.poamRisks),
+			PoamItems: e.poamItems,
 			BackMatter: &oscal.BackMatter{Resources: &[]oscal.Resource{
 				resourceFor(ssp, b.Name+" system security plan", "./ssp-"+b.Slug+".json", sha256Hex(sspBytes)),
 			}},
 		}},
 	}, nil
+}
+
+// emitted is what a boundary's judgements produce, in judgement order: the
+// assessment results' observations, findings, risks and attestations, and the
+// POA&M's risks and items.
+type emitted struct {
+	observations []oscal.Observation
+	findings     []oscal.Finding
+	risks        []oscal.Risk
+	poamRisks    []oscal.Risk
+	poamItems    []oscal.PoamItem
+	attested     []oscal.AssessmentPart
+}
+
+// emitSatisfied records a satisfied judgement: its finding, the ISO's
+// attestation for a manual control, and the open POA&M item of a control
+// fixed but not yet closed out. No draw.
+func (g *Generator) emitSatisfied(e *emitted, b Boundary, j judgement, ssp string, origin []oscal.Origin, obsUUID string) error {
+	finding, part, err := g.satisfied(b, j, ssp, origin, obsUUID)
+	if err != nil {
+		return err
+	}
+	e.findings = append(e.findings, finding)
+	if part != nil {
+		e.attested = append(e.attested, *part)
+	}
+	if !j.remediating {
+		return nil
+	}
+	risk, item, err := g.remediating(b, j, ssp, origin, obsUUID, finding.UUID)
+	if err != nil {
+		return err
+	}
+	e.poamRisks = append(e.poamRisks, risk)
+	e.poamItems = append(e.poamItems, item)
+	return nil
+}
+
+// addShortfall records an unsatisfied judgement's whole chain, as shortfall
+// built it. The draws happen in shortfall.
+func (e *emitted) addShortfall(sf shortfall, err error) error {
+	if err != nil {
+		return err
+	}
+	e.findings = append(e.findings, sf.finding)
+	e.risks = append(e.risks, sf.risk)
+	e.poamRisks = append(e.poamRisks, sf.poamRisk)
+	e.poamItems = append(e.poamItems, sf.item)
+	return nil
 }
 
 // result is the one assessment result for the period: the controls reviewed,
@@ -418,26 +481,44 @@ func (g *Generator) shortfall(b Boundary, j judgement, ssp, iso, ao string, orig
 	deadline := days(45 + g.rng.intn(120))
 	out.poamRisk = out.risk
 	out.poamRisk.Deadline = &deadline
-	out.poamRisk.Remediations = &[]oscal.Response{{
+	out.poamRisk.Remediations = g.plannedRemediation(b, j, deadline,
+		"Remediate "+j.control.ID,
+		"Planned remediation for "+j.control.ID+" on "+b.Name+".",
+		"Milestone: "+j.control.ID+" remediation complete")
+
+	out.item = poamItem(item.UUID.String(), finding.UUID.String(), risk.UUID.String(), iso, related,
+		j.control.ID+" remediation",
+		"Tracked remediation of the "+j.control.ID+" finding on "+b.Name+".")
+	return out, nil
+}
+
+// plannedRemediation is a risk's planned remediation, with its one milestone
+// due on deadline.
+func (g *Generator) plannedRemediation(b Boundary, j judgement, deadline time.Time, title, description, milestone string) *[]oscal.Response {
+	return &[]oscal.Response{{
 		UUID:        g.objectUUID(g.responseKey("remediation", b, j)...),
 		Lifecycle:   "planned",
-		Title:       "Remediate " + j.control.ID,
-		Description: "Planned remediation for " + j.control.ID + " on " + b.Name + ".",
+		Title:       title,
+		Description: description,
 		Tasks: &[]oscal.Task{{
 			UUID:        g.objectUUID(g.responseKey("milestone", b, j)...),
 			Type:        "milestone",
-			Title:       "Milestone: " + j.control.ID + " remediation complete",
+			Title:       milestone,
 			Description: "The milestone the projection engine reads as open before its date.",
 			Timing:      &oscal.EventTiming{OnDate: &oscal.OnDateCondition{Date: deadline}},
 		}},
 	}}
+}
 
-	out.item = oscal.PoamItem{
-		UUID:                item.UUID.String(),
-		Title:               j.control.ID + " remediation",
-		Description:         "Tracked remediation of the " + j.control.ID + " finding on " + b.Name + ".",
-		RelatedFindings:     &[]oscal.RelatedFinding{{FindingUuid: finding.UUID.String()}},
-		RelatedRisks:        &[]oscal.AssociatedRisk{{RiskUuid: risk.UUID.String()}},
+// poamItem is a POA&M item naming its finding, risk and observations, opened
+// by the ISO.
+func poamItem(uuid, findingUUID, riskUUID, iso string, related *[]oscal.RelatedObservation, title, description string) oscal.PoamItem {
+	return oscal.PoamItem{
+		UUID:                uuid,
+		Title:               title,
+		Description:         description,
+		RelatedFindings:     &[]oscal.RelatedFinding{{FindingUuid: findingUUID}},
+		RelatedRisks:        &[]oscal.AssociatedRisk{{RiskUuid: riskUUID}},
 		RelatedObservations: related,
 		Origins: &[]oscal.PoamItemOrigin{{Actors: []oscal.OriginActor{{
 			Type:      "party",
@@ -445,7 +526,6 @@ func (g *Generator) shortfall(b Boundary, j judgement, ssp, iso, ao string, orig
 			RoleId:    roleISO,
 		}}}},
 	}
-	return out, nil
 }
 
 // acceptance is what an accepted risk carries: the condition that reopens it,
@@ -543,6 +623,41 @@ func (g *Generator) satisfied(b Boundary, j judgement, ssp string, origin []osca
 		return finding, nil, err
 	}
 	return finding, &part, nil
+}
+
+// remediating is the POA&M side of a control fixed but not yet closed out: the
+// risk, still `remediating`, and its planned remediation with the milestone,
+// and the POA&M item naming the satisfied finding and its observation. The
+// assessment results carry no risk for it: the assessment found it satisfied.
+func (g *Generator) remediating(b Boundary, j judgement, ssp string, origin []oscal.Origin, obsUUID, findingUUID string) (oscal.Risk, oscal.PoamItem, error) {
+	risk, err := g.keys.Risk(ssp, j.source, j.control.ID, j.component, Period)
+	if err != nil {
+		return oscal.Risk{}, oscal.PoamItem{}, err
+	}
+	item, err := g.keys.POAMItem(ssp, j.source, j.control.ID, j.component, Period)
+	if err != nil {
+		return oscal.Risk{}, oscal.PoamItem{}, err
+	}
+	related := &[]oscal.RelatedObservation{{ObservationUuid: obsUUID}}
+	deadline := j.milestone
+	r := oscal.Risk{
+		UUID:                risk.UUID.String(),
+		Title:               j.control.ID + " remediation on " + b.Short,
+		Description:         "Remediation of " + j.control.ID + " is in place and passed reassessment; the item is not yet closed.",
+		Statement:           "Until the item is closed, " + b.Name + " still tracks " + j.control.ID + ".",
+		Status:              "remediating",
+		Props:               &[]oscal.Property{sparcProp(PropBlocksATO, boolValue(false))},
+		Origins:             &origin,
+		RelatedObservations: related,
+		Deadline:            &deadline,
+		Remediations: g.plannedRemediation(b, j, deadline,
+			"Close out "+j.control.ID,
+			"Verify and close the remediation of "+j.control.ID+" on "+b.Name+".",
+			"Milestone: "+j.control.ID+" remediation closed"),
+	}
+	return r, poamItem(item.UUID.String(), findingUUID, r.UUID, origin[0].Actors[0].ActorUuid, related,
+		j.control.ID+" remediation",
+		"Remediation of "+j.control.ID+" on "+b.Name+", fixed and awaiting close-out."), nil
 }
 
 // responseComponents are the component UUIDs that answer control c, the i-th

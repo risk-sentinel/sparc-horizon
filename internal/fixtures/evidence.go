@@ -47,9 +47,9 @@ type evidenceArtifact struct {
 var manualControls = map[string]bool{"cp-4": true, "ia-5": true}
 
 func (g *Generator) evidenceArtifacts(b Boundary) []evidenceArtifact {
-	automated := make([]string, 0, len(NISTControls))
+	automated := make([]string, 0, len(g.shape.Controls))
 	manual := make([]string, 0, 2)
-	for _, c := range NISTControls {
+	for _, c := range g.shape.Controls {
 		if manualControls[c.ID] {
 			manual = append(manual, c.ID)
 			continue

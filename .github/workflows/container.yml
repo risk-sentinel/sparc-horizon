@@ -285,3 +285,82 @@ jobs:
             head -1 "${RUNNER_TEMP}/audit.txt"
           } >> "${GITHUB_STEP_SUMMARY}"
           exit "${rc}"
+
+  # The performance gate (docs/09-acceptance.md, #19 P2-6): the heat endpoint
+  # answers in under 300 ms at p95 with 10,000 controls. `perfgate gen` writes
+  # the scale boundary (650 Moderate control parts and 700 components, 10,450
+  # control responses), the image's `horizon ingest` records it and `horizon
+  # serve` answers from the ledger, and `perfgate run` times the heat of the
+  # boundary and the nodes above it, at stored and live dates, each class on
+  # its own. It fails on a p95 at or over 300 ms, on too few samples, and on any
+  # request that is not the heat. Its canaries are Go tests (internal/perf).
+  # The recompute audit then runs over the same server, so the set measured is
+  # one the engine answers correctly, not only quickly.
+  #
+  # No credentials: the runner image is pulled anonymously.
+  perf-gate:
+    name: Performance gate (heat p95)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI_RUNNER: risksentinel/sparc-ci-runner@sha256:696b62cd851554b91d4ffd592f14add83f4346a2d053574cbc0a8ec955f33935  # v0.12.0
+      # The generator's base date: every run measures the same documents in
+      # the same state.
+      HORIZON_DAY: "2026-09-15"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build -t "${IMAGE}" .
+
+      - name: Build the gate and the audit
+        run: |
+          set -euo pipefail
+          docker run --rm -v "${GITHUB_WORKSPACE}:/src" -w /src -e CGO_ENABLED=0 -e GOFLAGS=-buildvcs=false \
+            --user "$(id -u):$(id -g)" -e HOME=/tmp -e GOCACHE=/tmp/gocache -e GOMODCACHE=/tmp/gomod \
+            "${CI_RUNNER}" sh -c 'go build -o /src/perfgate ./cmd/perfgate && go build -o /src/recomputeaudit ./cmd/recomputeaudit'
+          ./recomputeaudit -version
+
+      - name: Generate the scale boundary, ingest it, and serve it from the ledger
+        run: |
+          set -euo pipefail
+          scale="${RUNNER_TEMP}/scale"
+          state="${RUNNER_TEMP}/horizon-state"
+          mkdir -p "${state}"
+          ./perfgate gen -out "${scale}"
+          opts=(--read-only --cap-drop ALL --security-opt no-new-privileges)
+          docker run --rm "${opts[@]}" -v "${scale}:/data:ro" -v "${state}:/state" "${IMAGE}" \
+            ingest -ledger /state/ledger.db -dir /data
+          docker run -d --name horizon --network host "${opts[@]}" -v "${scale}:/data:ro" -v "${state}:/state" "${IMAGE}" \
+            serve -addr 127.0.0.1:8080 -ledger /state/ledger.db -cache /state/cache.db -dir /data -horizon "${HORIZON_DAY}"
+          for _ in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8080/healthz > /dev/null; then
+              echo "PASS — the image is up."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::the image never answered /healthz."
+          docker logs horizon 2>&1 | tail -20
+          exit 1
+
+      - name: Heat answers in under 300 ms at p95
+        run: ./perfgate run -url http://127.0.0.1:8080 -today "${HORIZON_DAY}" -min 1000 -summary "${GITHUB_STEP_SUMMARY}"
+
+      - name: Every answer over the scale set recomputes from the exports
+        run: |
+          set -euo pipefail
+          rc=0
+          ./recomputeaudit -url http://127.0.0.1:8080 -today "${HORIZON_DAY}" -timeout 15m | tee "${RUNNER_TEMP}/audit.txt" || rc=$?
+          {
+            echo "### Recompute audit (scale set)"
+            echo
+            head -1 "${RUNNER_TEMP}/audit.txt"
+          } >> "${GITHUB_STEP_SUMMARY}"
+          exit "${rc}"
+
+      - name: The server's log
+        if: always()
+        run: docker logs horizon 2>&1 | tail -40 || true

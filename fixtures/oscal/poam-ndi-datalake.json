@@ -214,6 +214,37 @@
         ],
         "title": "ia-5 remediation",
         "uuid": "2fe76235-136b-5277-9df7-4c153bc7bcd8"
+      },
+      {
+        "description": "Remediation of si-4 on Research Data Lake, fixed and awaiting close-out.",
+        "origins": [
+          {
+            "actors": [
+              {
+                "actor-uuid": "adf4b1da-b23e-5cba-afdf-892af5fe622a",
+                "role-id": "information-system-security-officer",
+                "type": "party"
+              }
+            ]
+          }
+        ],
+        "related-findings": [
+          {
+            "finding-uuid": "7d165b49-37ce-51db-8a09-0b701ebcaf58"
+          }
+        ],
+        "related-observations": [
+          {
+            "observation-uuid": "593d6cf9-9e49-5d17-a64f-8ad8f1aab990"
+          }
+        ],
+        "related-risks": [
+          {
+            "risk-uuid": "11c71390-8b44-5ce2-a14c-6e8ca2674018"
+          }
+        ],
+        "title": "si-4 remediation",
+        "uuid": "6f6f2111-d2d4-584d-933b-c6779e98fe80"
       }
     ],
     "risks": [
@@ -399,6 +430,58 @@
         "status": "open",
         "title": "ia-5 shortfall on DATALAKE",
         "uuid": "d4c26bd1-ecfa-581c-9675-2194083a963e"
+      },
+      {
+        "deadline": "2026-09-29T00:00:00Z",
+        "description": "Remediation of si-4 is in place and passed reassessment; the item is not yet closed.",
+        "origins": [
+          {
+            "actors": [
+              {
+                "actor-uuid": "adf4b1da-b23e-5cba-afdf-892af5fe622a",
+                "role-id": "information-system-security-officer",
+                "type": "party"
+              }
+            ]
+          }
+        ],
+        "props": [
+          {
+            "name": "blocks-ato",
+            "ns": "https://sparc.risk-sentinel.org/ns",
+            "value": "false"
+          }
+        ],
+        "related-observations": [
+          {
+            "observation-uuid": "593d6cf9-9e49-5d17-a64f-8ad8f1aab990"
+          }
+        ],
+        "remediations": [
+          {
+            "description": "Verify and close the remediation of si-4 on Research Data Lake.",
+            "lifecycle": "planned",
+            "tasks": [
+              {
+                "description": "The milestone the projection engine reads as open before its date.",
+                "timing": {
+                  "on-date": {
+                    "date": "2026-09-29T00:00:00Z"
+                  }
+                },
+                "title": "Milestone: si-4 remediation closed",
+                "type": "milestone",
+                "uuid": "148d3db7-b656-581e-8386-bf7aa09a3a55"
+              }
+            ],
+            "title": "Close out si-4",
+            "uuid": "736507f8-faf7-5cce-a327-c769795e947c"
+          }
+        ],
+        "statement": "Until the item is closed, Research Data Lake still tracks si-4.",
+        "status": "remediating",
+        "title": "si-4 remediation on DATALAKE",
+        "uuid": "11c71390-8b44-5ce2-a14c-6e8ca2674018"
       }
     ],
     "system-id": {

@@ -6,11 +6,11 @@
     "AU",
     "CP",
     "SC",
-    "IA"
+    "IA",
+    "SI"
   ],
   "collapsed": [
-    "AC",
-    "SI"
+    "AC"
   ],
   "rows": [
     {
@@ -57,6 +57,13 @@
           "blockers": 0,
           "worsening": false,
           "inherited": true
+        },
+        {
+          "col": "SI",
+          "state": "nominal",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": false
         }
       ]
     },
@@ -81,6 +88,13 @@
         {
           "col": "SC",
           "state": "nominal",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": false
+        },
+        {
+          "col": "SI",
+          "state": "degraded",
           "blockers": 0,
           "worsening": false,
           "inherited": false

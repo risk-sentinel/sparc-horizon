@@ -439,6 +439,33 @@ A folder `sparcpull -ledger` filled needs no `ingest`: `sparcpull` already recor
 | `horizon rebuild` with the same flags recomputes every stored answer | The cache is disposable. Deleting it and running `rebuild` gives the same answers, which the tests check |
 | The recompute audit passes against `serve` (`go run ./cmd/recomputeaudit -url http://127.0.0.1:8080`), and reports the head every export stated | Stored answers must equal live ones byte for byte. CI runs this as `Recompute audit (ledger)` |
 
+## 10. Measure the heat endpoint
+
+The acceptance criterion is a heat answer in under 300 ms at p95 with 10,000 controls
+([`09-acceptance.md`](09-acceptance.md)). A boundary's size is counted in control responses: each
+control part answered at the system level, plus each component's answer for the controls it is
+responsible for. `perfgate gen` writes such a boundary: 650 Moderate control parts and 700
+components (IAM roles, ECS services, KMS keys, S3 buckets and the like) answering 14 each, 10,450
+responses. The physical, maintenance and media families are inherited from a leveraged platform
+boundary. Nothing in it is committed; it is the same every time it is generated.
+
+```bash
+go run ./cmd/perfgate gen -out scale
+go run ./cmd/horizon ingest -ledger state/ledger.db -dir scale
+go run ./cmd/horizon serve  -ledger state/ledger.db -cache state/cache.db -dir scale -horizon 2026-09-15
+go run ./cmd/perfgate run -url http://127.0.0.1:8080          # in a second terminal
+```
+
+`-horizon 2026-09-15` is the generator's base date. Serving at it keeps the evidence in the state
+it was generated in; served at today, more of it expires every day and the set slowly turns red.
+
+| Behaviour | Why |
+|---|---|
+| `run` prints a table of p50, p95, p99 and max, in four classes: stored and live dates, for the boundary and for the nodes above it | Stored dates (today, +7, +14, +30) come from the cache; live ones (+3, +45, +90) are computed on request. The boundary's heat has a row per component; the organization's rolls up every boundary. Each class is judged on its own, so a fast class cannot hide a slow one |
+| It exits 1 when any class's p95 is 300 ms or more, and 2 when it could not measure | Fewer than `-min` requests in a class (default 1,000), any answer that is not a 200, or a heat whose rows do not match the tree, is a failure, not a pass |
+| A second table reports the boundary under 8 concurrent clients | Reported, not judged: the criterion names no concurrency |
+| `go run ./cmd/recomputeaudit -url http://127.0.0.1:8080 -today 2026-09-15` passes against the same server | The set measured is one the engine answers correctly, not only quickly. CI runs both as `Performance gate (heat p95)` |
+
 ## Reporting what you find
 
 Open an issue at <https://github.com/risk-sentinel/sparc-horizon/issues> and include:

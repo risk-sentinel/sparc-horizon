@@ -61,10 +61,10 @@ func (g *Generator) profileUUID() string {
 }
 
 func (g *Generator) nistCatalog() oscal.OscalCompleteSchema {
-	groups := make([]oscal.Group, 0, len(NISTFamilies))
-	for _, fam := range NISTFamilies {
+	groups := make([]oscal.Group, 0, len(g.shape.Families))
+	for _, fam := range g.shape.Families {
 		controls := make([]oscal.Control, 0, 2)
-		for _, c := range NISTControls {
+		for _, c := range g.shape.Controls {
 			if c.Family != fam.ID {
 				continue
 			}
@@ -88,7 +88,7 @@ func (g *Generator) nistCatalog() oscal.OscalCompleteSchema {
 	}
 
 	meta := g.baseMetadata("Fixture subset of NIST SP 800-53 Revision 5")
-	meta.Remarks = "Twelve controls across six families, for the SPARC Horizon fixture federation. Not a substitute for the published catalog."
+	meta.Remarks = g.shape.CatalogRemarks
 
 	return oscal.OscalCompleteSchema{Catalog: &oscal.Catalog{
 		UUID:     g.nistCatalogUUID(),
@@ -135,8 +135,8 @@ func (g *Generator) securityHubCatalog() oscal.OscalCompleteSchema {
 }
 
 func (g *Generator) profile(catalogBytes []byte) oscal.OscalCompleteSchema {
-	ids := make([]string, 0, len(NISTControls))
-	for _, c := range NISTControls {
+	ids := make([]string, 0, len(g.shape.Controls))
+	for _, c := range g.shape.Controls {
 		ids = append(ids, c.ID)
 	}
 

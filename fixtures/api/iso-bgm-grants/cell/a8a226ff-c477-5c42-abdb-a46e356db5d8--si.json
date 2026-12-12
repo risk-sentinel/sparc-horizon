@@ -1,0 +1,16 @@
+{
+  "node": "a8a226ff-c477-5c42-abdb-a46e356db5d8",
+  "col": "SI",
+  "horizon": "2026-10-15",
+  "controls": [
+    {
+      "controlId": "si-7",
+      "component": "5c5fbbf2-e794-5470-89ba-d59e04b2b856",
+      "state": "degraded",
+      "reason": "POA&M milestone due 2026-09-29 is still open at the 2026-10-15 horizon.",
+      "expires": "2027-08-12",
+      "blocksAto": false,
+      "chain": "771ea4f1-78f8-5140-97d2-2fdd2f0e65c6"
+    }
+  ]
+}

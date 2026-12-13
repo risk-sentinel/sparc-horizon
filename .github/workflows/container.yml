@@ -203,7 +203,7 @@ jobs:
     env:
       # The org's CI runner by digest, as ci.yml's Go jobs use it, so the
       # audit is built with the toolchain that lints and tests the code.
-      CI_RUNNER: risksentinel/sparc-ci-runner@sha256:696b62cd851554b91d4ffd592f14add83f4346a2d053574cbc0a8ec955f33935  # v0.12.0
+      CI_RUNNER: risksentinel/sparc-ci-runner@sha256:ca630b685e97e970acf7fb19167e80da2d4e648c40b34a536c76760a2d98c2bc  # v0.13.0
       CORPUS: ${{ matrix.corpus }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -303,7 +303,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      CI_RUNNER: risksentinel/sparc-ci-runner@sha256:696b62cd851554b91d4ffd592f14add83f4346a2d053574cbc0a8ec955f33935  # v0.12.0
+      CI_RUNNER: risksentinel/sparc-ci-runner@sha256:ca630b685e97e970acf7fb19167e80da2d4e648c40b34a536c76760a2d98c2bc  # v0.13.0
       # The generator's base date: every run measures the same documents in
       # the same state.
       HORIZON_DAY: "2026-09-15"

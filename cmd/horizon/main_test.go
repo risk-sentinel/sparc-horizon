@@ -87,7 +87,7 @@ func TestLoopback(t *testing.T) {
 func TestIngestThenRebuild(t *testing.T) {
 	dir := t.TempDir()
 	led, cache := filepath.Join(dir, "l.db"), filepath.Join(dir, "c.db")
-	if code, _, errs := runOut(t, "ingest", "-ledger", led, "-dir", "../../fixtures"); code != 0 || !strings.Contains(errs, "29 recorded") {
+	if code, _, errs := runOut(t, "ingest", "-ledger", led, "-dir", "../../fixtures"); code != 0 || !strings.Contains(errs, "30 recorded") {
 		t.Fatalf("ingest: %d %s", code, errs)
 	}
 	code, _, errs := runOut(t, "rebuild", "-ledger", led, "-cache", cache, "-dir", "../../fixtures", "-horizon", "2026-10-15")
@@ -173,7 +173,7 @@ func TestServeFollowsTheLedger(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	if !strings.Contains(first, "seq=70") {
+	if !strings.Contains(first, "seq=71") {
 		cancel()
 		t.Fatalf("head %q at start\n%s", first, errb.String())
 	}
@@ -190,7 +190,7 @@ func TestServeFollowsTheLedger(t *testing.T) {
 	}
 	moved := false
 	for range 50 {
-		if _, h := headOf(t, url); strings.Contains(h, "seq=71") {
+		if _, h := headOf(t, url); strings.Contains(h, "seq=72") {
 			moved = true
 			break
 		}
@@ -201,6 +201,6 @@ func TestServeFollowsTheLedger(t *testing.T) {
 		t.Errorf("serve exited %d", code)
 	}
 	if !moved {
-		t.Fatalf("serve did not follow the ledger to entry 71\n%s", errb.String())
+		t.Fatalf("serve did not follow the ledger to entry 72\n%s", errb.String())
 	}
 }

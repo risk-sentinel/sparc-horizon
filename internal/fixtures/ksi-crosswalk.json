@@ -1,0 +1,2242 @@
+{
+ "about": "FedRAMP's crosswalk from each FedRAMP 20x Key Security Indicator to NIST SP 800-53 Rev 5: the controls[] of every indicator in FedRAMP/rules, in upstream order, with each indicator id lowercased as SPARC's ControlId.canonical writes it. Only these entries are copied, not the rules file. SPARC builds its crosswalk from the same file (FedrampKsiImportService#rebuild_crosswalk), dropping any target its Rev 5 catalog does not resolve; every target here resolves in NIST's Rev 5 catalog. FedRAMP (GSA) publishes it as a work of the United States Government, not subject to copyright in the United States (17 U.S.C. 105).",
+ "source_repository": "https://github.com/FedRAMP/rules",
+ "source_commit": "64fa769510416fa75fd00a4689466094265b8083",
+ "release_tag": "2026.11.02.01",
+ "file": "fedramp-consolidated-rules.json",
+ "sha256": "782faecae3eee4aa2aa9d32cdb0de4c929524f2e41dc1f3d143a94a9ca64c4e3",
+ "entries": [
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "at-2"
+  },
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "at-2.2"
+  },
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "at-2.3"
+  },
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "at-3"
+  },
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "at-3.5"
+  },
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "at-4"
+  },
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "cm-11"
+  },
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "cp-3"
+  },
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "cp-3.1"
+  },
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "ir-2"
+  },
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "ir-2.1"
+  },
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "ir-2.2"
+  },
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "ir-2.3"
+  },
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "ir-9.2"
+  },
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "ir-9.4"
+  },
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "pl-4"
+  },
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "pl-4.1"
+  },
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "ps-6"
+  },
+  {
+   "ksi": "ksi-ced-rat",
+   "control": "sr-11.1"
+  },
+  {
+   "ksi": "ksi-cmt-lmc",
+   "control": "au-2"
+  },
+  {
+   "ksi": "ksi-cmt-lmc",
+   "control": "ca-7.4"
+  },
+  {
+   "ksi": "ksi-cmt-lmc",
+   "control": "cm-3"
+  },
+  {
+   "ksi": "ksi-cmt-lmc",
+   "control": "cm-3.1"
+  },
+  {
+   "ksi": "ksi-cmt-lmc",
+   "control": "cm-3.2"
+  },
+  {
+   "ksi": "ksi-cmt-lmc",
+   "control": "cm-3.6"
+  },
+  {
+   "ksi": "ksi-cmt-lmc",
+   "control": "cm-4.2"
+  },
+  {
+   "ksi": "ksi-cmt-lmc",
+   "control": "cm-6"
+  },
+  {
+   "ksi": "ksi-cmt-lmc",
+   "control": "cm-8.3"
+  },
+  {
+   "ksi": "ksi-cmt-rmv",
+   "control": "cm-2"
+  },
+  {
+   "ksi": "ksi-cmt-rmv",
+   "control": "cm-3"
+  },
+  {
+   "ksi": "ksi-cmt-rmv",
+   "control": "cm-5"
+  },
+  {
+   "ksi": "ksi-cmt-rmv",
+   "control": "cm-6"
+  },
+  {
+   "ksi": "ksi-cmt-rmv",
+   "control": "cm-7"
+  },
+  {
+   "ksi": "ksi-cmt-rmv",
+   "control": "cm-8.1"
+  },
+  {
+   "ksi": "ksi-cmt-rmv",
+   "control": "si-3"
+  },
+  {
+   "ksi": "ksi-cmt-rvp",
+   "control": "cm-3"
+  },
+  {
+   "ksi": "ksi-cmt-rvp",
+   "control": "cm-3.2"
+  },
+  {
+   "ksi": "ksi-cmt-rvp",
+   "control": "cm-3.4"
+  },
+  {
+   "ksi": "ksi-cmt-rvp",
+   "control": "cm-5"
+  },
+  {
+   "ksi": "ksi-cmt-rvp",
+   "control": "cm-7.1"
+  },
+  {
+   "ksi": "ksi-cmt-rvp",
+   "control": "cm-9"
+  },
+  {
+   "ksi": "ksi-cmt-vtd",
+   "control": "cm-3"
+  },
+  {
+   "ksi": "ksi-cmt-vtd",
+   "control": "cm-3.2"
+  },
+  {
+   "ksi": "ksi-cmt-vtd",
+   "control": "cm-4.2"
+  },
+  {
+   "ksi": "ksi-cmt-vtd",
+   "control": "cm-6.2"
+  },
+  {
+   "ksi": "ksi-cmt-vtd",
+   "control": "ir-9.4"
+  },
+  {
+   "ksi": "ksi-cmt-vtd",
+   "control": "si-2"
+  },
+  {
+   "ksi": "ksi-cna-dfp",
+   "control": "cm-2"
+  },
+  {
+   "ksi": "ksi-cna-dfp",
+   "control": "cm-8.4"
+  },
+  {
+   "ksi": "ksi-cna-dfp",
+   "control": "cp-10.4"
+  },
+  {
+   "ksi": "ksi-cna-dfp",
+   "control": "ir-9.4"
+  },
+  {
+   "ksi": "ksi-cna-dfp",
+   "control": "si-3"
+  },
+  {
+   "ksi": "ksi-cna-eis",
+   "control": "ca-2.1"
+  },
+  {
+   "ksi": "ksi-cna-eis",
+   "control": "cm-11"
+  },
+  {
+   "ksi": "ksi-cna-eis",
+   "control": "cm-6.2"
+  },
+  {
+   "ksi": "ksi-cna-eis",
+   "control": "cp-10.4"
+  },
+  {
+   "ksi": "ksi-cna-eis",
+   "control": "ir-9.4"
+  },
+  {
+   "ksi": "ksi-cna-eis",
+   "control": "sc-24"
+  },
+  {
+   "ksi": "ksi-cna-eis",
+   "control": "sc-7.18"
+  },
+  {
+   "ksi": "ksi-cna-eis",
+   "control": "si-4.22"
+  },
+  {
+   "ksi": "ksi-cna-eis",
+   "control": "si-7"
+  },
+  {
+   "ksi": "ksi-cna-eis",
+   "control": "si-7.1"
+  },
+  {
+   "ksi": "ksi-cna-eis",
+   "control": "si-7.5"
+  },
+  {
+   "ksi": "ksi-cna-eis",
+   "control": "si-7.7"
+  },
+  {
+   "ksi": "ksi-cna-ibp",
+   "control": "ac-17.3"
+  },
+  {
+   "ksi": "ksi-cna-ibp",
+   "control": "cm-2"
+  },
+  {
+   "ksi": "ksi-cna-ibp",
+   "control": "pl-10"
+  },
+  {
+   "ksi": "ksi-cna-ibp",
+   "control": "sc-7.18"
+  },
+  {
+   "ksi": "ksi-cna-mat",
+   "control": "ac-17.3"
+  },
+  {
+   "ksi": "ksi-cna-mat",
+   "control": "ac-18.1"
+  },
+  {
+   "ksi": "ksi-cna-mat",
+   "control": "ac-18.3"
+  },
+  {
+   "ksi": "ksi-cna-mat",
+   "control": "ac-20.1"
+  },
+  {
+   "ksi": "ksi-cna-mat",
+   "control": "ca-9"
+  },
+  {
+   "ksi": "ksi-cna-mat",
+   "control": "sc-10"
+  },
+  {
+   "ksi": "ksi-cna-mat",
+   "control": "sc-7.18"
+  },
+  {
+   "ksi": "ksi-cna-mat",
+   "control": "sc-7.3"
+  },
+  {
+   "ksi": "ksi-cna-mat",
+   "control": "sc-7.4"
+  },
+  {
+   "ksi": "ksi-cna-mat",
+   "control": "sc-7.5"
+  },
+  {
+   "ksi": "ksi-cna-mat",
+   "control": "sc-7.8"
+  },
+  {
+   "ksi": "ksi-cna-mat",
+   "control": "sc-8"
+  },
+  {
+   "ksi": "ksi-cna-mat",
+   "control": "si-10"
+  },
+  {
+   "ksi": "ksi-cna-mat",
+   "control": "si-11"
+  },
+  {
+   "ksi": "ksi-cna-mat",
+   "control": "si-16"
+  },
+  {
+   "ksi": "ksi-cna-ofa",
+   "control": "cp-2.5"
+  },
+  {
+   "ksi": "ksi-cna-ofa",
+   "control": "sc-12.1"
+  },
+  {
+   "ksi": "ksi-cna-rnt",
+   "control": "ac-17.3"
+  },
+  {
+   "ksi": "ksi-cna-rnt",
+   "control": "ca-9"
+  },
+  {
+   "ksi": "ksi-cna-rnt",
+   "control": "cm-7.1"
+  },
+  {
+   "ksi": "ksi-cna-rnt",
+   "control": "sc-7.10"
+  },
+  {
+   "ksi": "ksi-cna-rnt",
+   "control": "sc-7.18"
+  },
+  {
+   "ksi": "ksi-cna-rnt",
+   "control": "sc-7.20"
+  },
+  {
+   "ksi": "ksi-cna-rnt",
+   "control": "sc-7.21"
+  },
+  {
+   "ksi": "ksi-cna-rnt",
+   "control": "sc-7.5"
+  },
+  {
+   "ksi": "ksi-cna-rnt",
+   "control": "si-10"
+  },
+  {
+   "ksi": "ksi-cna-rnt",
+   "control": "si-4.11"
+  },
+  {
+   "ksi": "ksi-cna-rnt",
+   "control": "si-4.18"
+  },
+  {
+   "ksi": "ksi-cna-rnt",
+   "control": "si-4.4"
+  },
+  {
+   "ksi": "ksi-cna-rnt",
+   "control": "si-8"
+  },
+  {
+   "ksi": "ksi-cna-rvp",
+   "control": "ir-4.2"
+  },
+  {
+   "ksi": "ksi-cna-rvp",
+   "control": "sc-5"
+  },
+  {
+   "ksi": "ksi-cna-rvp",
+   "control": "sc-7.18"
+  },
+  {
+   "ksi": "ksi-cna-rvp",
+   "control": "si-8"
+  },
+  {
+   "ksi": "ksi-cna-rvp",
+   "control": "si-8.2"
+  },
+  {
+   "ksi": "ksi-cna-uln",
+   "control": "ac-12"
+  },
+  {
+   "ksi": "ksi-cna-uln",
+   "control": "ac-17.3"
+  },
+  {
+   "ksi": "ksi-cna-uln",
+   "control": "ac-4.21"
+  },
+  {
+   "ksi": "ksi-cna-uln",
+   "control": "ca-9"
+  },
+  {
+   "ksi": "ksi-cna-uln",
+   "control": "cm-11"
+  },
+  {
+   "ksi": "ksi-cna-uln",
+   "control": "sc-10"
+  },
+  {
+   "ksi": "ksi-cna-uln",
+   "control": "sc-4"
+  },
+  {
+   "ksi": "ksi-cna-uln",
+   "control": "sc-7"
+  },
+  {
+   "ksi": "ksi-cna-uln",
+   "control": "sc-7.20"
+  },
+  {
+   "ksi": "ksi-cna-uln",
+   "control": "sc-7.21"
+  },
+  {
+   "ksi": "ksi-cna-uln",
+   "control": "sc-7.7"
+  },
+  {
+   "ksi": "ksi-cna-uln",
+   "control": "sc-8"
+  },
+  {
+   "ksi": "ksi-iam-aam",
+   "control": "ac-2.13"
+  },
+  {
+   "ksi": "ksi-iam-aam",
+   "control": "ac-2.2"
+  },
+  {
+   "ksi": "ksi-iam-aam",
+   "control": "ac-2.3"
+  },
+  {
+   "ksi": "ksi-iam-aam",
+   "control": "ac-6.7"
+  },
+  {
+   "ksi": "ksi-iam-aam",
+   "control": "ia-12"
+  },
+  {
+   "ksi": "ksi-iam-aam",
+   "control": "ia-12.2"
+  },
+  {
+   "ksi": "ksi-iam-aam",
+   "control": "ia-12.3"
+  },
+  {
+   "ksi": "ksi-iam-aam",
+   "control": "ia-12.5"
+  },
+  {
+   "ksi": "ksi-iam-aam",
+   "control": "ia-4.4"
+  },
+  {
+   "ksi": "ksi-iam-aam",
+   "control": "ia-8.4"
+  },
+  {
+   "ksi": "ksi-iam-apm",
+   "control": "ac-2"
+  },
+  {
+   "ksi": "ksi-iam-apm",
+   "control": "ac-3"
+  },
+  {
+   "ksi": "ksi-iam-apm",
+   "control": "ia-2"
+  },
+  {
+   "ksi": "ksi-iam-apm",
+   "control": "ia-2.1"
+  },
+  {
+   "ksi": "ksi-iam-apm",
+   "control": "ia-2.2"
+  },
+  {
+   "ksi": "ksi-iam-apm",
+   "control": "ia-2.6"
+  },
+  {
+   "ksi": "ksi-iam-apm",
+   "control": "ia-2.8"
+  },
+  {
+   "ksi": "ksi-iam-apm",
+   "control": "ia-5"
+  },
+  {
+   "ksi": "ksi-iam-apm",
+   "control": "ia-5.1"
+  },
+  {
+   "ksi": "ksi-iam-apm",
+   "control": "ia-5.2"
+  },
+  {
+   "ksi": "ksi-iam-apm",
+   "control": "ia-5.6"
+  },
+  {
+   "ksi": "ksi-iam-apm",
+   "control": "ia-5.8"
+  },
+  {
+   "ksi": "ksi-iam-apm",
+   "control": "ia-6"
+  },
+  {
+   "ksi": "ksi-iam-apm",
+   "control": "ia-8"
+  },
+  {
+   "ksi": "ksi-iam-apm",
+   "control": "ia-8.2"
+  },
+  {
+   "ksi": "ksi-iam-apm",
+   "control": "ia-8.4"
+  },
+  {
+   "ksi": "ksi-iam-apm",
+   "control": "sc-23"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-12"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-14"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-17"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-17.1"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-17.2"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-17.3"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-18.4"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-2.11"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-2.5"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-2.6"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-2.7"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-2.9"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-20"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-20.1"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-21"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-3"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-4"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-6"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-6.3"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ac-6.8"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "au-12.3"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "au-6.7"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "cm-2.7"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "cm-5.1"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "cm-5.5"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "cm-7.2"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "cm-9"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ia-11"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ia-2"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ia-3"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ia-4"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ia-4.4"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ia-5.2"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ia-5.6"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ir-4.6"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ir-9.4"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ps-2"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ps-3"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ps-4"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ps-5"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ps-6"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "ra-5.5"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "sc-2"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "sc-20"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "sc-21"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "sc-22"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "sc-23"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "sc-3"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "sc-39"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "sc-4"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "si-3"
+  },
+  {
+   "ksi": "ksi-iam-elp",
+   "control": "si-4.19"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-17"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-17.4"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-2"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-2.1"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-2.11"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-2.2"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-2.3"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-2.4"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-2.6"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-2.7"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-20.1"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-21"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-3"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-4"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-5"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-6"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-6.1"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-6.10"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-6.2"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-6.3"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-6.5"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-6.7"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-6.8"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-6.9"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ac-7"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "au-10"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "au-12.3"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "au-9.4"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ca-3.6"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "cm-5"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "cm-5.1"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "cm-5.5"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "cm-7"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "cm-7.2"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "cm-7.5"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "cm-9"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ia-4"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ia-4.4"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ia-7"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ir-4.6"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ps-2"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ps-3"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ps-4"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ps-5"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ps-6"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ps-9"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "ra-5.5"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "sc-2"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "sc-23"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "sc-3"
+  },
+  {
+   "ksi": "ksi-iam-jit",
+   "control": "sc-39"
+  },
+  {
+   "ksi": "ksi-iam-snu",
+   "control": "ac-2"
+  },
+  {
+   "ksi": "ksi-iam-snu",
+   "control": "ac-2.2"
+  },
+  {
+   "ksi": "ksi-iam-snu",
+   "control": "ac-2.9"
+  },
+  {
+   "ksi": "ksi-iam-snu",
+   "control": "ac-4"
+  },
+  {
+   "ksi": "ksi-iam-snu",
+   "control": "ac-6.5"
+  },
+  {
+   "ksi": "ksi-iam-snu",
+   "control": "au-10"
+  },
+  {
+   "ksi": "ksi-iam-snu",
+   "control": "ia-2.5"
+  },
+  {
+   "ksi": "ksi-iam-snu",
+   "control": "ia-3"
+  },
+  {
+   "ksi": "ksi-iam-snu",
+   "control": "ia-5.2"
+  },
+  {
+   "ksi": "ksi-iam-snu",
+   "control": "ra-5.5"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "ac-2"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "ac-2.1"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "ac-2.11"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "ac-2.12"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "ac-2.13"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "ac-2.3"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "ac-7"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "au-6.5"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "cm-5.1"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "cm-6.2"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "ir-4.2"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "ir-4.6"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "ps-4"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "ps-8"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "si-4"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "si-4.1"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "si-4.19"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "si-4.20"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "si-4.22"
+  },
+  {
+   "ksi": "ksi-iam-sus",
+   "control": "si-4.4"
+  },
+  {
+   "ksi": "ksi-inr-aar",
+   "control": "ir-3"
+  },
+  {
+   "ksi": "ksi-inr-aar",
+   "control": "ir-4"
+  },
+  {
+   "ksi": "ksi-inr-aar",
+   "control": "ir-4.1"
+  },
+  {
+   "ksi": "ksi-inr-aar",
+   "control": "ir-5.1"
+  },
+  {
+   "ksi": "ksi-inr-aar",
+   "control": "ir-8"
+  },
+  {
+   "ksi": "ksi-inr-aar",
+   "control": "ir-9.3"
+  },
+  {
+   "ksi": "ksi-inr-rir",
+   "control": "ir-4"
+  },
+  {
+   "ksi": "ksi-inr-rir",
+   "control": "ir-4.1"
+  },
+  {
+   "ksi": "ksi-inr-rir",
+   "control": "ir-4.11"
+  },
+  {
+   "ksi": "ksi-inr-rir",
+   "control": "ir-6"
+  },
+  {
+   "ksi": "ksi-inr-rir",
+   "control": "ir-6.1"
+  },
+  {
+   "ksi": "ksi-inr-rir",
+   "control": "ir-6.3"
+  },
+  {
+   "ksi": "ksi-inr-rir",
+   "control": "ir-7"
+  },
+  {
+   "ksi": "ksi-inr-rir",
+   "control": "ir-7.1"
+  },
+  {
+   "ksi": "ksi-inr-rir",
+   "control": "ir-8"
+  },
+  {
+   "ksi": "ksi-inr-rir",
+   "control": "ir-8.1"
+  },
+  {
+   "ksi": "ksi-inr-rir",
+   "control": "ir-9.3"
+  },
+  {
+   "ksi": "ksi-inr-rir",
+   "control": "si-4.5"
+  },
+  {
+   "ksi": "ksi-inr-rpi",
+   "control": "ir-3"
+  },
+  {
+   "ksi": "ksi-inr-rpi",
+   "control": "ir-4"
+  },
+  {
+   "ksi": "ksi-inr-rpi",
+   "control": "ir-4.1"
+  },
+  {
+   "ksi": "ksi-inr-rpi",
+   "control": "ir-4.11"
+  },
+  {
+   "ksi": "ksi-inr-rpi",
+   "control": "ir-4.4"
+  },
+  {
+   "ksi": "ksi-inr-rpi",
+   "control": "ir-5"
+  },
+  {
+   "ksi": "ksi-inr-rpi",
+   "control": "ir-5.1"
+  },
+  {
+   "ksi": "ksi-inr-rpi",
+   "control": "ir-8"
+  },
+  {
+   "ksi": "ksi-inr-rpi",
+   "control": "ra-5.8"
+  },
+  {
+   "ksi": "ksi-mla-ala",
+   "control": "au-12.3"
+  },
+  {
+   "ksi": "ksi-mla-ala",
+   "control": "au-6.7"
+  },
+  {
+   "ksi": "ksi-mla-ala",
+   "control": "si-11"
+  },
+  {
+   "ksi": "ksi-mla-evc",
+   "control": "ac-19"
+  },
+  {
+   "ksi": "ksi-mla-evc",
+   "control": "ca-7"
+  },
+  {
+   "ksi": "ksi-mla-evc",
+   "control": "cm-2"
+  },
+  {
+   "ksi": "ksi-mla-evc",
+   "control": "cm-6"
+  },
+  {
+   "ksi": "ksi-mla-evc",
+   "control": "cm-6.1"
+  },
+  {
+   "ksi": "ksi-mla-evc",
+   "control": "ra-3"
+  },
+  {
+   "ksi": "ksi-mla-evc",
+   "control": "si-7.7"
+  },
+  {
+   "ksi": "ksi-mla-let",
+   "control": "ac-17.1"
+  },
+  {
+   "ksi": "ksi-mla-let",
+   "control": "ac-2.4"
+  },
+  {
+   "ksi": "ksi-mla-let",
+   "control": "ac-20.1"
+  },
+  {
+   "ksi": "ksi-mla-let",
+   "control": "ac-6.9"
+  },
+  {
+   "ksi": "ksi-mla-let",
+   "control": "au-10"
+  },
+  {
+   "ksi": "ksi-mla-let",
+   "control": "au-12"
+  },
+  {
+   "ksi": "ksi-mla-let",
+   "control": "au-2"
+  },
+  {
+   "ksi": "ksi-mla-let",
+   "control": "au-7"
+  },
+  {
+   "ksi": "ksi-mla-let",
+   "control": "au-7.1"
+  },
+  {
+   "ksi": "ksi-mla-let",
+   "control": "cm-5.1"
+  },
+  {
+   "ksi": "ksi-mla-let",
+   "control": "ir-9.4"
+  },
+  {
+   "ksi": "ksi-mla-let",
+   "control": "si-4.19"
+  },
+  {
+   "ksi": "ksi-mla-let",
+   "control": "si-4.20"
+  },
+  {
+   "ksi": "ksi-mla-let",
+   "control": "si-4.4"
+  },
+  {
+   "ksi": "ksi-mla-let",
+   "control": "si-4.5"
+  },
+  {
+   "ksi": "ksi-mla-let",
+   "control": "si-7.7"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "ac-17.1"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "ac-20.1"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "au-11"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "au-12.1"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "au-2"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "au-3"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "au-3.1"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "au-4"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "au-5"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "au-5.1"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "au-6.1"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "au-6.3"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "au-6.4"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "au-6.5"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "au-7"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "au-7.1"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "au-8"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "au-9"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "ir-4.1"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "si-4.16"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "si-4.2"
+  },
+  {
+   "ksi": "ksi-mla-osm",
+   "control": "si-4.4"
+  },
+  {
+   "ksi": "ksi-mla-rvl",
+   "control": "ac-2.4"
+  },
+  {
+   "ksi": "ksi-mla-rvl",
+   "control": "ac-6.9"
+  },
+  {
+   "ksi": "ksi-mla-rvl",
+   "control": "au-2"
+  },
+  {
+   "ksi": "ksi-mla-rvl",
+   "control": "au-6"
+  },
+  {
+   "ksi": "ksi-mla-rvl",
+   "control": "au-6.1"
+  },
+  {
+   "ksi": "ksi-mla-rvl",
+   "control": "au-7"
+  },
+  {
+   "ksi": "ksi-mla-rvl",
+   "control": "ra-5.8"
+  },
+  {
+   "ksi": "ksi-mla-rvl",
+   "control": "si-4"
+  },
+  {
+   "ksi": "ksi-mla-rvl",
+   "control": "si-4.19"
+  },
+  {
+   "ksi": "ksi-mla-rvl",
+   "control": "si-4.4"
+  },
+  {
+   "ksi": "ksi-piy-giv",
+   "control": "cm-12"
+  },
+  {
+   "ksi": "ksi-piy-giv",
+   "control": "cm-12.1"
+  },
+  {
+   "ksi": "ksi-piy-giv",
+   "control": "cm-2.2"
+  },
+  {
+   "ksi": "ksi-piy-giv",
+   "control": "cm-7.5"
+  },
+  {
+   "ksi": "ksi-piy-giv",
+   "control": "cm-8"
+  },
+  {
+   "ksi": "ksi-piy-giv",
+   "control": "cm-8.1"
+  },
+  {
+   "ksi": "ksi-piy-giv",
+   "control": "cm-8.2"
+  },
+  {
+   "ksi": "ksi-piy-giv",
+   "control": "cm-8.4"
+  },
+  {
+   "ksi": "ksi-piy-giv",
+   "control": "cp-2.8"
+  },
+  {
+   "ksi": "ksi-piy-ris",
+   "control": "ac-5"
+  },
+  {
+   "ksi": "ksi-piy-ris",
+   "control": "ca-2"
+  },
+  {
+   "ksi": "ksi-piy-ris",
+   "control": "ca-2.2"
+  },
+  {
+   "ksi": "ksi-piy-ris",
+   "control": "cp-2.1"
+  },
+  {
+   "ksi": "ksi-piy-ris",
+   "control": "cp-4.1"
+  },
+  {
+   "ksi": "ksi-piy-ris",
+   "control": "ir-3.2"
+  },
+  {
+   "ksi": "ksi-piy-ris",
+   "control": "ir-4.11"
+  },
+  {
+   "ksi": "ksi-piy-ris",
+   "control": "pm-3"
+  },
+  {
+   "ksi": "ksi-piy-ris",
+   "control": "sa-2"
+  },
+  {
+   "ksi": "ksi-piy-ris",
+   "control": "sa-3"
+  },
+  {
+   "ksi": "ksi-piy-ris",
+   "control": "sr-2.1"
+  },
+  {
+   "ksi": "ksi-piy-rsd",
+   "control": "ac-5"
+  },
+  {
+   "ksi": "ksi-piy-rsd",
+   "control": "au-3.3"
+  },
+  {
+   "ksi": "ksi-piy-rsd",
+   "control": "cm-3.4"
+  },
+  {
+   "ksi": "ksi-piy-rsd",
+   "control": "ia-5.7"
+  },
+  {
+   "ksi": "ksi-piy-rsd",
+   "control": "pl-8"
+  },
+  {
+   "ksi": "ksi-piy-rsd",
+   "control": "pm-7"
+  },
+  {
+   "ksi": "ksi-piy-rsd",
+   "control": "ra-9"
+  },
+  {
+   "ksi": "ksi-piy-rsd",
+   "control": "sa-3"
+  },
+  {
+   "ksi": "ksi-piy-rsd",
+   "control": "sa-8"
+  },
+  {
+   "ksi": "ksi-piy-rsd",
+   "control": "sc-18"
+  },
+  {
+   "ksi": "ksi-piy-rsd",
+   "control": "sc-4"
+  },
+  {
+   "ksi": "ksi-piy-rsd",
+   "control": "si-10"
+  },
+  {
+   "ksi": "ksi-piy-rsd",
+   "control": "si-11"
+  },
+  {
+   "ksi": "ksi-piy-rsd",
+   "control": "si-16"
+  },
+  {
+   "ksi": "ksi-piy-rvd",
+   "control": "ra-5.11"
+  },
+  {
+   "ksi": "ksi-rpl-abo",
+   "control": "cm-2.3"
+  },
+  {
+   "ksi": "ksi-rpl-abo",
+   "control": "cp-6"
+  },
+  {
+   "ksi": "ksi-rpl-abo",
+   "control": "cp-9"
+  },
+  {
+   "ksi": "ksi-rpl-abo",
+   "control": "cp-10"
+  },
+  {
+   "ksi": "ksi-rpl-abo",
+   "control": "cp-10.2"
+  },
+  {
+   "ksi": "ksi-rpl-arp",
+   "control": "cp-2"
+  },
+  {
+   "ksi": "ksi-rpl-arp",
+   "control": "cp-2.1"
+  },
+  {
+   "ksi": "ksi-rpl-arp",
+   "control": "cp-2.3"
+  },
+  {
+   "ksi": "ksi-rpl-arp",
+   "control": "cp-4.1"
+  },
+  {
+   "ksi": "ksi-rpl-arp",
+   "control": "cp-6"
+  },
+  {
+   "ksi": "ksi-rpl-arp",
+   "control": "cp-6.1"
+  },
+  {
+   "ksi": "ksi-rpl-arp",
+   "control": "cp-6.3"
+  },
+  {
+   "ksi": "ksi-rpl-arp",
+   "control": "cp-7"
+  },
+  {
+   "ksi": "ksi-rpl-arp",
+   "control": "cp-7.1"
+  },
+  {
+   "ksi": "ksi-rpl-arp",
+   "control": "cp-7.2"
+  },
+  {
+   "ksi": "ksi-rpl-arp",
+   "control": "cp-7.3"
+  },
+  {
+   "ksi": "ksi-rpl-arp",
+   "control": "cp-8"
+  },
+  {
+   "ksi": "ksi-rpl-arp",
+   "control": "cp-8.1"
+  },
+  {
+   "ksi": "ksi-rpl-arp",
+   "control": "cp-8.2"
+  },
+  {
+   "ksi": "ksi-rpl-arp",
+   "control": "cp-10"
+  },
+  {
+   "ksi": "ksi-rpl-arp",
+   "control": "cp-10.2"
+  },
+  {
+   "ksi": "ksi-rpl-rro",
+   "control": "cp-2.3"
+  },
+  {
+   "ksi": "ksi-rpl-rro",
+   "control": "cp-10"
+  },
+  {
+   "ksi": "ksi-rpl-trc",
+   "control": "cp-10"
+  },
+  {
+   "ksi": "ksi-rpl-trc",
+   "control": "cp-2.1"
+  },
+  {
+   "ksi": "ksi-rpl-trc",
+   "control": "cp-2.3"
+  },
+  {
+   "ksi": "ksi-rpl-trc",
+   "control": "cp-4"
+  },
+  {
+   "ksi": "ksi-rpl-trc",
+   "control": "cp-4.1"
+  },
+  {
+   "ksi": "ksi-rpl-trc",
+   "control": "cp-6"
+  },
+  {
+   "ksi": "ksi-rpl-trc",
+   "control": "cp-6.1"
+  },
+  {
+   "ksi": "ksi-rpl-trc",
+   "control": "cp-9.1"
+  },
+  {
+   "ksi": "ksi-rpl-trc",
+   "control": "ir-3"
+  },
+  {
+   "ksi": "ksi-rpl-trc",
+   "control": "ir-3.2"
+  },
+  {
+   "ksi": "ksi-rpl-trc",
+   "control": "ir-9.3"
+  },
+  {
+   "ksi": "ksi-rpl-trc",
+   "control": "sc-12.1"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "ac-19"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "ac-20"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "ca-7.4"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "ra-3"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "ra-3.1"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-10"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-11"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-11.1"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-11.2"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-15"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-15.3"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-16"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-17"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-21"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-22"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-4"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-4.1"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-4.2"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-4.5"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-4.9"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-9"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-9.1"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-9.2"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sa-9.5"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sc-18"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "si-7.1"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "si-7.15"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sr-2"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sr-3"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sr-5"
+  },
+  {
+   "ksi": "ksi-scr-mit",
+   "control": "sr-6"
+  },
+  {
+   "ksi": "ksi-scr-mon",
+   "control": "ac-19"
+  },
+  {
+   "ksi": "ksi-scr-mon",
+   "control": "ac-20"
+  },
+  {
+   "ksi": "ksi-scr-mon",
+   "control": "ca-2.3"
+  },
+  {
+   "ksi": "ksi-scr-mon",
+   "control": "ca-3"
+  },
+  {
+   "ksi": "ksi-scr-mon",
+   "control": "ir-6.3"
+  },
+  {
+   "ksi": "ksi-scr-mon",
+   "control": "ps-7"
+  },
+  {
+   "ksi": "ksi-scr-mon",
+   "control": "ra-3"
+  },
+  {
+   "ksi": "ksi-scr-mon",
+   "control": "ra-5"
+  },
+  {
+   "ksi": "ksi-scr-mon",
+   "control": "sa-9"
+  },
+  {
+   "ksi": "ksi-scr-mon",
+   "control": "si-5"
+  },
+  {
+   "ksi": "ksi-scr-mon",
+   "control": "sr-3"
+  },
+  {
+   "ksi": "ksi-scr-mon",
+   "control": "sr-5"
+  },
+  {
+   "ksi": "ksi-scr-mon",
+   "control": "sr-6"
+  },
+  {
+   "ksi": "ksi-scr-mon",
+   "control": "sr-8"
+  },
+  {
+   "ksi": "ksi-svc-acm",
+   "control": "ac-2.4"
+  },
+  {
+   "ksi": "ksi-svc-acm",
+   "control": "ac-6.8"
+  },
+  {
+   "ksi": "ksi-svc-acm",
+   "control": "cm-2"
+  },
+  {
+   "ksi": "ksi-svc-acm",
+   "control": "cm-2.2"
+  },
+  {
+   "ksi": "ksi-svc-acm",
+   "control": "cm-2.3"
+  },
+  {
+   "ksi": "ksi-svc-acm",
+   "control": "cm-6"
+  },
+  {
+   "ksi": "ksi-svc-acm",
+   "control": "cm-7.1"
+  },
+  {
+   "ksi": "ksi-svc-acm",
+   "control": "pl-10"
+  },
+  {
+   "ksi": "ksi-svc-acm",
+   "control": "pl-9"
+  },
+  {
+   "ksi": "ksi-svc-acm",
+   "control": "sa-5"
+  },
+  {
+   "ksi": "ksi-svc-acm",
+   "control": "sc-45"
+  },
+  {
+   "ksi": "ksi-svc-acm",
+   "control": "sc-45.1"
+  },
+  {
+   "ksi": "ksi-svc-acm",
+   "control": "sc-7.18"
+  },
+  {
+   "ksi": "ksi-svc-acm",
+   "control": "si-5"
+  },
+  {
+   "ksi": "ksi-svc-acm",
+   "control": "sr-10"
+  },
+  {
+   "ksi": "ksi-svc-asm",
+   "control": "ac-17.2"
+  },
+  {
+   "ksi": "ksi-svc-asm",
+   "control": "ia-5.2"
+  },
+  {
+   "ksi": "ksi-svc-asm",
+   "control": "ia-5.6"
+  },
+  {
+   "ksi": "ksi-svc-asm",
+   "control": "sc-12"
+  },
+  {
+   "ksi": "ksi-svc-asm",
+   "control": "sc-12.1"
+  },
+  {
+   "ksi": "ksi-svc-asm",
+   "control": "sc-17"
+  },
+  {
+   "ksi": "ksi-svc-eis",
+   "control": "ca-7.4"
+  },
+  {
+   "ksi": "ksi-svc-eis",
+   "control": "cm-12.1"
+  },
+  {
+   "ksi": "ksi-svc-eis",
+   "control": "cm-5.5"
+  },
+  {
+   "ksi": "ksi-svc-eis",
+   "control": "cm-7.1"
+  },
+  {
+   "ksi": "ksi-svc-eis",
+   "control": "ir-9.4"
+  },
+  {
+   "ksi": "ksi-svc-eis",
+   "control": "pl-8"
+  },
+  {
+   "ksi": "ksi-svc-eis",
+   "control": "ra-3"
+  },
+  {
+   "ksi": "ksi-svc-eis",
+   "control": "sc-39"
+  },
+  {
+   "ksi": "ksi-svc-eis",
+   "control": "sc-7"
+  },
+  {
+   "ksi": "ksi-svc-eis",
+   "control": "si-2.2"
+  },
+  {
+   "ksi": "ksi-svc-eis",
+   "control": "si-4"
+  },
+  {
+   "ksi": "ksi-svc-eis",
+   "control": "sr-10"
+  },
+  {
+   "ksi": "ksi-svc-prr",
+   "control": "ac-19"
+  },
+  {
+   "ksi": "ksi-svc-prr",
+   "control": "ir-9.4"
+  },
+  {
+   "ksi": "ksi-svc-prr",
+   "control": "sc-12.1"
+  },
+  {
+   "ksi": "ksi-svc-prr",
+   "control": "sc-4"
+  },
+  {
+   "ksi": "ksi-svc-prr",
+   "control": "sc-7.18"
+  },
+  {
+   "ksi": "ksi-svc-rud",
+   "control": "ir-9"
+  },
+  {
+   "ksi": "ksi-svc-rud",
+   "control": "si-12.3"
+  },
+  {
+   "ksi": "ksi-svc-rud",
+   "control": "si-18.4"
+  },
+  {
+   "ksi": "ksi-svc-rud",
+   "control": "si-8"
+  },
+  {
+   "ksi": "ksi-svc-rud",
+   "control": "si-8.2"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "ac-11"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "ac-11.1"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "ac-17.2"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "ac-19.5"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "ac-21"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "cp-9.8"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "ir-9.4"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "sc-13"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "sc-20"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "sc-21"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "sc-22"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "sc-23"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "sc-28"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "sc-28.1"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "sc-4"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "sc-7.18"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "sc-8"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "sc-8.1"
+  },
+  {
+   "ksi": "ksi-svc-sin",
+   "control": "si-4.18"
+  },
+  {
+   "ksi": "ksi-svc-vcm",
+   "control": "ac-10"
+  },
+  {
+   "ksi": "ksi-svc-vcm",
+   "control": "ac-17.4"
+  },
+  {
+   "ksi": "ksi-svc-vcm",
+   "control": "ac-18"
+  },
+  {
+   "ksi": "ksi-svc-vcm",
+   "control": "ac-19"
+  },
+  {
+   "ksi": "ksi-svc-vcm",
+   "control": "sc-23"
+  },
+  {
+   "ksi": "ksi-svc-vcm",
+   "control": "si-4.22"
+  },
+  {
+   "ksi": "ksi-svc-vcm",
+   "control": "si-7.1"
+  },
+  {
+   "ksi": "ksi-svc-vri",
+   "control": "ac-17.4"
+  },
+  {
+   "ksi": "ksi-svc-vri",
+   "control": "ac-18"
+  },
+  {
+   "ksi": "ksi-svc-vri",
+   "control": "ac-19"
+  },
+  {
+   "ksi": "ksi-svc-vri",
+   "control": "au-9.3"
+  },
+  {
+   "ksi": "ksi-svc-vri",
+   "control": "cm-14"
+  },
+  {
+   "ksi": "ksi-svc-vri",
+   "control": "cm-2.2"
+  },
+  {
+   "ksi": "ksi-svc-vri",
+   "control": "cm-8.3"
+  },
+  {
+   "ksi": "ksi-svc-vri",
+   "control": "sc-13"
+  },
+  {
+   "ksi": "ksi-svc-vri",
+   "control": "sc-23"
+  },
+  {
+   "ksi": "ksi-svc-vri",
+   "control": "si-7"
+  },
+  {
+   "ksi": "ksi-svc-vri",
+   "control": "si-7.1"
+  },
+  {
+   "ksi": "ksi-svc-vri",
+   "control": "si-7.15"
+  },
+  {
+   "ksi": "ksi-svc-vri",
+   "control": "sr-10"
+  },
+  {
+   "ksi": "ksi-svc-vri",
+   "control": "sr-11"
+  }
+ ]
+}

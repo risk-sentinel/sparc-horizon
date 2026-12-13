@@ -182,7 +182,7 @@ only: they are **not** Apple-notarized or Authenticode-signed, so macOS quaranti
 (`xattr -d com.apple.quarantine sparcpull-darwin-arm64` after verifying it) and Windows SmartScreen may warn.
 
 **FIPS 140-3.** The service and the CLIs are built with Go's FIPS 140-3 module, pinned once as the `Dockerfile`'s
-`ARG GOFIPS140` (`v1.0.0`, the certified module; Go 1.27.4 builds it as `v1.0.0-c2097c7c`). FIPS mode is on by
+`ARG GOFIPS140` (`v1.0.0`, the certified module; Go 1.27.5 builds it as `v1.0.0-c2097c7c`, measured 2026-12-13). FIPS mode is on by
 default in every binary. `GODEBUG=fips140=only` is not supported: Horizon's UUIDv5 identifiers are defined over
 SHA-1 (RFC 9562), which `only` refuses. Setting `GODEBUG=fips140=off` at run time turns FIPS mode off, and
 `-version` then says so.

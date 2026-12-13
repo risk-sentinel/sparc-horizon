@@ -22,8 +22,8 @@ func TestTheMaterialiserInputs(t *testing.T) {
 			if !v.Visible(p.PartyUUID, node) {
 				continue
 			}
-			h, _ := v.Heat(p.PartyUUID, node, at)
-			hu, ok := v.HeatOf(node, at)
+			h, _ := v.Heat(p.PartyUUID, node, at, AxisNIST)
+			hu, ok := v.HeatOf(node, at, AxisNIST)
 			n, _ := v.NextAction(p.PartyUUID, node, at)
 			nu, nok := v.NextActionOf(node, at)
 			a, _ := json.Marshal([]any{h, n})
@@ -44,7 +44,7 @@ func TestTheMaterialiserInputs(t *testing.T) {
 		if v.Dependencies(id) != nil || v.DependencyDigest(id) != "" || v.DecisionDates(id) != nil {
 			t.Error("an unknown node has dependencies or dates")
 		}
-		if _, ok := v.HeatOf(id, at); ok {
+		if _, ok := v.HeatOf(id, at, AxisNIST); ok {
 			t.Error("an unknown node has a heat")
 		}
 		if _, ok := v.NextActionOf(id, at); ok {

@@ -35,6 +35,9 @@ type View struct {
 	assessed   map[string][]assessment // boundary node id -> assessments
 	byDocument map[string]*Document    // export href -> document
 	docBound   map[string][]*boundary  // export href -> the boundaries exporting it
+	// ksi is the KSI crosswalk, or nil with ksiRefusal saying why (mapping.go).
+	ksi        *crosswalk
+	ksiRefusal error
 }
 
 // New joins a set. It fails only when no SSP can be built into a tree; every
@@ -57,6 +60,7 @@ func New(set *Set, opts Options) (*View, error) {
 		return nil, err
 	}
 	v.indexComponentDefinitions()
+	v.loadCrosswalk()
 	for _, b := range v.links.boundaries {
 		v.assessed[b.id()] = v.assess(b)
 		b.cdefs = cdefsOf(v.assessed[b.id()])
@@ -263,10 +267,10 @@ func (v *View) Summary() string {
 	for _, b := range v.links.boundaries {
 		placed += len(v.assessed[b.id()])
 	}
-	return fmt.Sprintf("%d SSP, %d assessment plan, %d assessment results, %d POA&M, %d component definition; "+
+	return fmt.Sprintf("%d SSP, %d assessment plan, %d assessment results, %d POA&M, %d component definition, %d mapping collection; "+
 		"%d boundaries, %d assessed control-component pairs, %d other JSON files ignored, %d problems",
 		counts[modelSSP], counts[modelAP], counts[modelAR],
-		counts[modelPOAM], counts[modelCDef],
+		counts[modelPOAM], counts[modelCDef], counts[modelMapping],
 		len(v.links.boundaries), placed, v.set.NotOSCAL, len(v.set.Problems))
 }
 
@@ -337,16 +341,22 @@ func chainOf(a assessment) Chain {
 	return c
 }
 
-// exportDocs are a boundary's SSP, assessment results, POA&Ms and the
-// component definitions its requirements come from, in that order. Together
-// with the exports of the boundaries it inherits from, they are everything
-// its answers are computed from: the recompute audit (internal/audit) fails
-// on anything else.
+// exportDocs are a boundary's SSP, assessment results, POA&Ms, the
+// component definitions its requirements come from and the KSI crosswalk, in
+// that order. Together with the exports of the boundaries it inherits from,
+// they are everything its answers are computed from: the recompute audit
+// (internal/audit) fails on anything else. The crosswalk is in every export
+// because it is in every answer on the KSI axis, and so in every node's
+// dependencies.
 func (v *View) exportDocs(b *boundary) []*Document {
 	out := []*Document{b.ssp}
 	out = append(out, b.ars...)
 	out = append(out, b.poams...)
-	return append(out, b.cdefs...)
+	out = append(out, b.cdefs...)
+	if v.ksi != nil {
+		out = append(out, v.ksi.doc)
+	}
+	return out
 }
 
 // hrefOf is where the mock serves a document: under /oscal/, with a leading

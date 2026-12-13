@@ -52,18 +52,23 @@ fact.
 SAP, SAR and POA&M export OSCAL over `/api/v1`. `sparcpull` reads them that way (#124). This
 paragraph was left open when #124 landed and was corrected in #127.
 
-**Mapping documents, and how P2 will find the KSI crosswalk (#127).** SPARC serves its crosswalks
+**Mapping documents, and how the KSI axis finds its crosswalk (#127, #19 P2-5).** SPARC serves its crosswalks
 as OSCAL `mapping-collection` documents at `/api/v1/control_mappings/:id/export`, and `sparcpull`
-stores every one as `mapping-<slug>.json`. Nothing selects among them yet. The KSI column axis (P2)
+stores every one as `mapping-<slug>.json`. The KSI column axis
 needs FedRAMP's crosswalk from each Key Security Indicator to 800-53 Rev 5, which SPARC rebuilds
 from the vendored FedRAMP rules on every KSI import. A mapping export names its two catalogs only by
 back-matter **title**, with uuids derived from the mapping's own id, so there is no catalog uuid to
 join on. The crosswalk's own title is fixed, though: SPARC's `MAPPING_NAME`,
-`FedRAMP 20x KSI to NIST SP 800-53 Rev 5`. P2 selects by that `metadata.title`. That is a string
+`FedRAMP 20x KSI to NIST SP 800-53 Rev 5`. The KSI axis selects by that `metadata.title`. That is a string
 match rather than an OSCAL join. It is accepted because SPARC keys the crosswalk the same way: each
-KSI import finds the mapping by that name and rebuilds its entries. P2 also reads the mapping without `go-oscal`'s `MappingCollection` type, which
+KSI import finds the mapping by that name and rebuilds its entries. No document with the title, or
+more than one, refuses the axis rather than guessing; any other mapping collection is ignored. The
+axis reads the mapping with its own decoder, not `go-oscal`'s `MappingCollection` type, which
 cannot decode SPARC's export
 ([`docs/dev/go-oscal-mapping-collection-mappings.md`](dev/go-oscal-mapping-collection-mappings.md)).
+The crosswalk is an input to every KSI answer, so it is in every boundary's export and every
+node's dependencies. The fixtures carry FedRAMP's own entries (FedRAMP/rules 2026.11.02.01, the
+release SPARC vendors), written as SPARC exports them.
 
 ## Namespace contract
 

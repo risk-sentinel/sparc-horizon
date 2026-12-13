@@ -1,0 +1,31 @@
+{
+  "node": "52176fd3-10ad-5df7-bbb4-c69a930223a8",
+  "col": "IAM",
+  "horizon": "2026-10-15",
+  "controls": [
+    {
+      "controlId": "ia-5",
+      "component": "60d15e42-8c2e-547d-a445-d2e29d55ec57",
+      "state": "blocks",
+      "reason": "Not satisfied, and the open risk blocks the authorization.",
+      "expires": "2026-11-28",
+      "blocksAto": true,
+      "chain": "beed167a-28d5-5cfe-aaef-14917b3d938c",
+      "via": [
+        "ksi-iam-apm"
+      ]
+    },
+    {
+      "controlId": "si-4",
+      "component": "60d15e42-8c2e-547d-a445-d2e29d55ec57",
+      "state": "degraded",
+      "reason": "Evidence expires 2026-09-29, before the 2026-10-15 horizon.",
+      "expires": "2026-09-29",
+      "blocksAto": false,
+      "chain": "a72131db-5c26-52a3-b4f5-fb5031a24948",
+      "via": [
+        "ksi-iam-sus"
+      ]
+    }
+  ]
+}

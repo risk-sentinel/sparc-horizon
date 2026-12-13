@@ -7,7 +7,8 @@
 // can see, downloads every document each export lists and checks it against
 // the SHA-256 the export gave. Then it builds the engine from **those bytes
 // alone**, and asks it every question the server answered: the tree, every
-// node's heat, every drawn cell, every next action and every chain, at today,
+// node's heat and every drawn cell on both axes (800-53 families and KSI
+// themes), every next action and every chain, at today,
 // +7, +14, +30 days and every decision date the SSPs declare. Each answer must
 // match the server's byte for byte, and a refusal must be a refusal on both
 // sides.
@@ -252,19 +253,12 @@ func (a *auditor) persona(ctx context.Context, p view.Persona, root *tree.Node, 
 	}
 }
 
-// node compares one node's heat, its drawn cells and its next action at one
-// date, collecting the chains they name.
+// node compares one node's heat and drawn cells on every axis, and its next
+// action, at one date, collecting the chains they name.
 func (a *auditor) node(ctx context.Context, p view.Persona, id string, at time.Time, chains map[string]bool) {
 	party, q := p.PartyUUID, "?horizon="+at.Format(view.DateLayout)
-	heat, ok := a.local.Heat(party, id, at)
-	a.compare(ctx, p.ID, nodesPath+id+"/heat"+q, local(heat, ok))
-	for _, col := range heat.Columns {
-		c, ok := a.local.Cell(party, id, col, at)
-		a.compare(ctx, p.ID, nodesPath+id+"/cell"+q+"&col="+url.QueryEscape(col), local(c, ok))
-		a.report.Cells++
-		for _, ctl := range c.Controls {
-			chains[ctl.Chain] = true
-		}
+	for _, axis := range view.Axes {
+		a.axis(ctx, p, id, at, q, axis, chains)
 	}
 	n, ok := a.local.NextAction(party, id, at)
 	a.compare(ctx, p.ID, nodesPath+id+"/next-action"+q, local(n, ok))
@@ -273,10 +267,45 @@ func (a *auditor) node(ctx context.Context, p view.Persona, id string, at time.T
 	}
 }
 
-// expected is the recomputed answer: a body, or a refusal.
+// axis compares one node's heat and drawn cells on one axis. The 800-53 axis
+// is asked for as the default, the way a caller who names no axis asks. An
+// axis the exports cannot draw (the KSI axis without exactly one crosswalk
+// among them) must be refused by the server too: a server that draws it is
+// answering from a crosswalk it did not export.
+func (a *auditor) axis(ctx context.Context, p view.Persona, id string, at time.Time, q string, axis view.Axis, chains map[string]bool) {
+	party := p.PartyUUID
+	if axis != view.AxisNIST {
+		q += "&axis=" + url.QueryEscape(string(axis))
+	}
+	if a.local.AxisAvailable(axis) != nil {
+		a.compare(ctx, p.ID, nodesPath+id+"/heat"+q, expected{refusal: http.StatusConflict})
+		return
+	}
+	heat, ok := a.local.Heat(party, id, at, axis)
+	a.compare(ctx, p.ID, nodesPath+id+"/heat"+q, local(heat, ok))
+	for _, col := range heat.Columns {
+		c, ok := a.local.Cell(party, id, col, at, axis)
+		a.compare(ctx, p.ID, nodesPath+id+"/cell"+q+"&col="+url.QueryEscape(col), local(c, ok))
+		a.report.Cells++
+		for _, ctl := range c.Controls {
+			chains[ctl.Chain] = true
+		}
+	}
+}
+
+// expected is the recomputed answer: a body, or a refusal with its status
+// (404 when refusal is 0: the node is not the caller's).
 type expected struct {
-	ok   bool
-	body []byte
+	ok      bool
+	body    []byte
+	refusal int
+}
+
+func (e expected) refusedWith() int {
+	if e.refusal == 0 {
+		return http.StatusNotFound
+	}
+	return e.refusal
 }
 
 // local encodes a recomputed answer exactly as the server encodes one.
@@ -292,7 +321,8 @@ func local(v any, ok bool) expected {
 func localOf(n *tree.Node) expected { return local(n, n != nil) }
 
 // compare asks the server and checks it against the recomputed answer. A
-// refusal is any 404: its body is the shared error shape, not an answer.
+// refusal is its status, 404 or 409: its body is the shared error shape, not
+// an answer.
 func (a *auditor) compare(ctx context.Context, persona, path string, want expected) {
 	a.report.Compared++
 	code, body, err := a.get(ctx, persona, path)
@@ -305,8 +335,8 @@ func (a *auditor) compare(ctx context.Context, persona, path string, want expect
 	switch {
 	case err != nil:
 		a.mismatch(persona, path, err.Error())
-	case !want.ok && code != http.StatusNotFound:
-		a.mismatch(persona, path, fmt.Sprintf("served %d; the exports recompute to a refusal", code))
+	case !want.ok && code != want.refusedWith():
+		a.mismatch(persona, path, fmt.Sprintf("served %d; the exports recompute to a %d refusal", code, want.refusedWith()))
 	case want.ok && code != http.StatusOK:
 		a.mismatch(persona, path, fmt.Sprintf("served %d; the exports recompute to an answer", code))
 	case want.ok && !bytes.Equal(body, want.body):

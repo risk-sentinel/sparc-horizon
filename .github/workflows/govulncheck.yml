@@ -48,7 +48,7 @@ jobs:
     # (#170). tools/go.mod stays the version of record (the local gate runs
     # `go tool govulncheck` from it); the scan step asserts the scanner
     # reports that version. See ci.yml's Go job for the toolchain trade-off.
-    container: risksentinel/sparc-ci-runner@sha256:696b62cd851554b91d4ffd592f14add83f4346a2d053574cbc0a8ec955f33935  # v0.12.0
+    container: risksentinel/sparc-ci-runner@sha256:ca630b685e97e970acf7fb19167e80da2d4e648c40b34a536c76760a2d98c2bc  # v0.13.0
     # A container job's default shell is `sh -e`; bash keeps the hosted
     # runner's semantics these scripts were written for (pipefail, <<<).
     defaults:

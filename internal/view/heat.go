@@ -16,7 +16,7 @@ const worseningWindow = 30
 // rowData is one heat row before the columns are known.
 type rowData struct {
 	id, name string
-	byFamily map[string][]assessment
+	byColumn map[string][]assessment
 	weight   float64
 }
 
@@ -35,42 +35,50 @@ func (v *View) node(party, id string) (*tree.Node, []*boundary, bool) {
 }
 
 // Heat draws a node's heatmap at a horizon: rows are its children, columns are
-// 800-53 families. Columns order by blockers descending, then pass ratio
-// ascending, and nominal ones collapse: management by exception.
-func (v *View) Heat(party, id string, at time.Time) (Heat, bool) {
+// 800-53 families or KSI themes (ksi.go). Columns order by blockers
+// descending, then pass ratio ascending, and nominal ones collapse:
+// management by exception. An axis the set cannot draw is a refusal; the API
+// asks AxisAvailable first, so it can say why.
+func (v *View) Heat(party, id string, at time.Time, axis Axis) (Heat, bool) {
 	n, bs, ok := v.node(party, id)
-	if !ok {
+	if !ok || v.AxisAvailable(axis) != nil {
 		return Heat{}, false
 	}
-	return v.heatOf(n, bs, id, at), true
+	return v.heatOf(n, bs, id, at, axis), true
 }
 
 // heatOf draws a node's heat with no authorization check: Heat checks first,
 // and HeatOf is the materialiser's (materialise.go).
-func (v *View) heatOf(n *tree.Node, bs []*boundary, id string, at time.Time) Heat {
-	data := v.rowsOf(n, bs)
+func (v *View) heatOf(n *tree.Node, bs []*boundary, id string, at time.Time, axis Axis) Heat {
+	data := v.rowsOf(n, bs, axis)
 	columns, collapsed := orderColumns(columnAggs(data, at))
 	rows := make([]Row, 0, len(data))
 	for _, r := range data {
 		rows = append(rows, r.render(columns, at))
 	}
-	return Heat{
-		Node: id, Horizon: at.Format(DateLayout), Axis: "800-53",
+	h := Heat{
+		Node: id, Horizon: at.Format(DateLayout), Axis: string(axis),
 		Columns: columns, Collapsed: collapsed, Rows: rows,
 	}
+	if axis == AxisKSI {
+		ref, off := v.ksi.ref, v.offAxis(axis, bs)
+		h.Mapping, h.OffAxis = &ref, &off
+	}
+	return h
 }
 
 // rowsOf gathers a node's children as rows, in tree order: an organization's
-// rows are its boundaries, a boundary's rows are its systems.
-func (v *View) rowsOf(n *tree.Node, bs []*boundary) []rowData {
+// rows are its boundaries, a boundary's rows are its systems. Each row's
+// assessments are filed under every column the axis draws them in.
+func (v *View) rowsOf(n *tree.Node, bs []*boundary, axis Axis) []rowData {
 	collect := func(id, name string, as []assessment, weight float64) rowData {
-		byFamily := map[string][]assessment{}
-		for _, a := range as {
-			if a.nist {
-				byFamily[a.family] = append(byFamily[a.family], a)
+		byColumn := map[string][]assessment{}
+		for i := range as {
+			for _, col := range v.columnsOf(axis, &as[i]) {
+				byColumn[col] = append(byColumn[col], as[i])
 			}
 		}
-		return rowData{id: id, name: name, byFamily: byFamily, weight: weight}
+		return rowData{id: id, name: name, byColumn: byColumn, weight: weight}
 	}
 
 	var data []rowData
@@ -91,43 +99,45 @@ func (v *View) rowsOf(n *tree.Node, bs []*boundary) []rowData {
 	return data
 }
 
-// columnAggs rolls every row into each family's column in one Roll call.
+// columnAggs rolls every row into each column in one Roll call.
 // Roll returns an Agg with no weight of its own, so folding a running total
 // back in as a child would multiply it away (#117).
 func columnAggs(data []rowData, at time.Time) map[string]project.Agg {
 	kids := map[string][]project.Agg{}
 	for _, r := range data {
-		for fam, as := range r.byFamily {
-			agg, _ := aggregate(as, r.weight, at)
-			kids[fam] = append(kids[fam], agg)
+		for col, as := range r.byColumn {
+			agg, _ := aggregate(col, as, r.weight, at)
+			kids[col] = append(kids[col], agg)
 		}
 	}
 	out := make(map[string]project.Agg, len(kids))
-	for fam, k := range kids {
-		out[fam] = project.Roll(k)
+	for col, k := range kids {
+		out[col] = project.Roll(k)
 	}
 	return out
 }
 
-// render emits cells for the drawn columns, in column order. A family the row
+// render emits cells for the drawn columns, in column order. A column the row
 // has nothing in is omitted rather than drawn as passing: they are not the
 // same claim, and the HUD draws a gap.
 func (r rowData) render(columns []string, at time.Time) Row {
 	row := Row{ID: r.id, Name: r.name, Cells: []Cell{}}
 	for _, col := range columns {
-		as, ok := r.byFamily[col]
+		as, ok := r.byColumn[col]
 		if !ok {
 			continue
 		}
-		_, cell := aggregate(as, r.weight, at)
+		_, cell := aggregate(col, as, r.weight, at)
 		row.Cells = append(row.Cells, cell)
 	}
 	return row
 }
 
-func aggregate(as []assessment, weight float64, at time.Time) (project.Agg, Cell) {
+// aggregate rolls one cell's assessments up. It is the same on every axis:
+// only which assessments a column holds differs.
+func aggregate(col string, as []assessment, weight float64, at time.Time) (project.Agg, Cell) {
 	agg := project.Agg{Weight: weight}
-	cell := Cell{}
+	cell := Cell{Col: col}
 	soon := at.AddDate(0, 0, worseningWindow)
 	for _, a := range as {
 		st := a.state(at)
@@ -144,9 +154,6 @@ func aggregate(as []assessment, weight float64, at time.Time) (project.Agg, Cell
 		if !st.Down && (a.expires != nil && a.expires.Before(soon) || a.milestone != nil && a.milestone.Before(soon)) {
 			cell.Worsening = true
 		}
-	}
-	if len(as) > 0 {
-		cell.Col = as[0].family
 	}
 	cell.Blockers = agg.Blockers
 	cell.State = string(project.StateOf(agg))
@@ -185,16 +192,17 @@ func ratio(a project.Agg) float64 {
 }
 
 // Cell is the drill-down for one drawn column: the controls down in it,
-// blocking first, then by control id and component.
-func (v *View) Cell(party, id, col string, at time.Time) (CellDetail, bool) {
-	heat, ok := v.Heat(party, id, at)
+// blocking first, then by control id and component. On the KSI axis each
+// control names the indicators that put it in the column.
+func (v *View) Cell(party, id, col string, at time.Time, axis Axis) (CellDetail, bool) {
+	heat, ok := v.Heat(party, id, at, axis)
 	if !ok || !contains(heat.Columns, col) {
 		return CellDetail{}, false
 	}
 	_, bs, _ := v.node(party, id)
 	detail := CellDetail{Node: id, Col: col, Horizon: at.Format(DateLayout)}
 	for _, b := range bs {
-		detail.Controls = append(detail.Controls, downIn(v.assessed[b.id()], col, at)...)
+		detail.Controls = append(detail.Controls, v.downIn(v.assessed[b.id()], axis, col, at)...)
 	}
 	if len(detail.Controls) == 0 {
 		return CellDetail{}, false
@@ -203,11 +211,12 @@ func (v *View) Cell(party, id, col string, at time.Time) (CellDetail, bool) {
 	return detail, true
 }
 
-// downIn is the on-axis controls in a family that are down at the horizon.
-func downIn(as []assessment, col string, at time.Time) []Control {
+// downIn is the controls in a column that are down at the horizon.
+func (v *View) downIn(as []assessment, axis Axis, col string, at time.Time) []Control {
 	var out []Control
-	for _, a := range as {
-		if !a.nist || a.family != col {
+	for i := range as {
+		a := &as[i]
+		if !v.inColumn(axis, a, col) {
 			continue
 		}
 		st := a.state(at)
@@ -218,12 +227,15 @@ func downIn(as []assessment, col string, at time.Time) []Control {
 			ControlID: a.controlID,
 			Component: a.component,
 			State:     string(project.StateOf(project.Agg{Total: 1, Blockers: boolInt(st.Blocks)})),
-			Reason:    reasonFor(a, at),
+			Reason:    reasonFor(*a, at),
 			BlocksATO: a.blocksATO,
 			Chain:     a.requirement,
 		}
 		if a.expires != nil {
 			c.Expires = a.expires.Format(DateLayout)
+		}
+		if axis == AxisKSI {
+			c.Via = v.ksi.indicators(a.controlID, col)
 		}
 		out = append(out, c)
 	}
@@ -346,8 +358,8 @@ func boolInt(b bool) int {
 // It is not served. A provider's evidence names documents in a boundary the
 // caller may not be able to see, so exposing it through the API needs the
 // provider's half filtered by the 404 rule first (P2-4, with materialisation).
-func (v *View) CellEvidence(party, id, col string, at time.Time) ([]project.Evidence, bool) {
-	heat, ok := v.Heat(party, id, at)
+func (v *View) CellEvidence(party, id, col string, at time.Time, axis Axis) ([]project.Evidence, bool) {
+	heat, ok := v.Heat(party, id, at, axis)
 	if !ok || !contains(heat.Columns, col) {
 		return nil, false
 	}
@@ -356,7 +368,7 @@ func (v *View) CellEvidence(party, id, col string, at time.Time) ([]project.Evid
 	for _, b := range bs {
 		as := v.assessed[b.id()]
 		for i := range as {
-			if as[i].nist && as[i].family == col {
+			if v.inColumn(axis, &as[i], col) {
 				as[i].collectEvidence(seen, maxInheritance)
 			}
 		}

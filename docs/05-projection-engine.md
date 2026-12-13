@@ -57,7 +57,7 @@ rule before it is exposed, with materialisation (P2-4).
 | Outline | An `expires` date or open POA&M milestone falls inside the look-ahead window |
 | Inherited | Implemented through an `inherited` statement, and down when the provider's half is |
 | Column order | Blockers descending, then pass ratio ascending; nominal columns collapse into `+N` |
-| Column axis | Swapped using SPARC mapping documents (800-53 families or KSI themes) |
+| Column axis | 800-53 families, or KSI themes through SPARC's KSI crosswalk: a control is under every theme whose indicators name its exact id ([04 API](04-api.md#the-ksi-axis)). Placement is the only difference; the rollup is shared |
 
 ## Next-best-action ranking
 

@@ -6,7 +6,7 @@ Frozen as OpenAPI at the end of phase 0 so interface work can start on mocks. Sk
 |---|---|
 | `GET /v1/tree` | Nodes visible to the caller, with role bindings |
 | `GET /v1/nodes/{id}/heat?horizon=23d&axis=800-53` | Rows, ordered columns, collapsed families, cell states |
-| `GET /v1/nodes/{id}/cell?col=CP&horizon=23d` | Controls down in a cell, ranked, with reasons |
+| `GET /v1/nodes/{id}/cell?col=CP&horizon=23d&axis=800-53` | Controls down in a cell, ranked, with reasons |
 | `GET /v1/controls/{uuid}/chain` | Evidence, observation, finding, risk, POA&M |
 | `GET /v1/nodes/{id}/next-action` | Top-ranked action for this lens |
 | `POST /v1/attestations` | Submit an M&O attestation |
@@ -107,3 +107,34 @@ omitted rather than drawn as passing: they are not the same claim.
 Security Hub arrives through inherited component definitions — are off this axis until SPARC's
 crosswalk maps them (`sparc#1103`). Placing `ACM` beside `AC` would claim a mapping this
 repository does not own.
+
+## The KSI axis
+
+`axis=ksi` swaps the columns to FedRAMP 20x Key Security Indicator themes (#19, P2-5). It works
+the same on the heat and on the cell. The placement comes from SPARC's crosswalk
+`FedRAMP 20x KSI to NIST SP 800-53 Rev 5`, an OSCAL mapping-collection selected by its title
+([03 Data model](03-data-model.md)). Nothing else changes: the rows, the cell rules and the
+thresholds are the 800-53 axis's.
+
+| Rule | What it means |
+|---|---|
+| Column | A theme code, the middle of the indicator id: `ksi-iam-aam` is under `IAM` |
+| Placement | A control is under a theme when one of the theme's indicators names its **exact** control id. One control can be under several themes. An enhancement does not inherit its base control's themes |
+| Relationship | Every relationship places the control except OSCAL's `no-relationship`. SPARC writes `intersects` |
+| Off the axis | A control the crosswalk names under no theme, whatever authority issued it. The heat counts them in `offAxis` |
+| Source | The heat names the crosswalk in `mapping` (uuid, title, version). Each control in a cell lists the indicators that placed it, in `via` (owner ruling 2026-12-12) |
+| Refusal | No crosswalk with that title, or more than one: `409 axis_unavailable`. It never falls back to the 800-53 axis or to an empty heat. An axis the contract does not name is `400 bad_axis` |
+| Export | Every boundary's export lists the crosswalk, because every KSI answer is placed through it, and the recompute audit recomputes both axes |
+
+```json
+{
+  "node": "enterprise-it", "horizon": "2026-10-11", "axis": "ksi",
+  "mapping": {"uuid": "51eb1536-8d94-4010-9eba-14f5836c4d36",
+              "title": "FedRAMP 20x KSI to NIST SP 800-53 Rev 5", "version": "2026.11.02.01"},
+  "offAxis": 4,
+  "columns": ["IAM", "SVC", "MLA"], "collapsed": ["CNA", "RPL"],
+  "rows": [{"id": "portal", "name": "Portal", "cells": [
+    {"col": "IAM", "state": "degraded", "blockers": 0, "worsening": false, "inherited": true}
+  ]}]
+}
+```

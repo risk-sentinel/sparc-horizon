@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to the beads board, which hold
 to [`security_baseline.md`](security_baseline.md), which holds the baseline and
 sequencing, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-09 (#19, P2-6). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-12 (#19, P2-5). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,25 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-12 — #19 (P2-5, KSI axis) — `feature/19_ksi_axis`
+
+**In flight:** the branch until the PR opens. The card (P2-5, under the P2 card) holds the plan and the owner's rulings. Every PR's `govulncheck (module)` is red until container-build-sign#437 ships a Go 1.27.5 runner (card 57i); that is not this branch's.
+
+**Chosen here:**
+- **One cell function serves both axes.** The heat files each assessment under the columns an axis gives it, and the rollup does not know which axis it is on. A test holds the two axes equal under a crosswalk that places every control under its own family.
+- **The crosswalk is in every boundary's export.** Every KSI answer is placed through it, and the recompute audit can only reproduce what the exports carry. So it is served to anyone who can see any boundary, like a shared component definition. It is FedRAMP's and says nothing about a boundary.
+- **409 for an axis the documents cannot draw.** It does not depend on the node, so it tells a caller nothing the 404 rule hides.
+- **`offAxis` counts controls from every authority.** On the KSI axis an AWS Security Hub id is off it for the same reason it is off the 800-53 axis: no indicator names it.
+- **The whole crosswalk, not a per-set extract.** The design said to extract the entries for the controls each set implements. SPARC exports all 558, and filtering them would be a Horizon invention, so both sets carry all of them.
+
+**Open for the owner:** the committed fixtures have never drawn a `watch` cell on either axis. A watch needs a pass ratio from 0.85 to 0.95, so at least seven controls in one cell, and no fixture cell holds that many. The KSI test there asks for every state the 800-53 axis draws. The scale set draws all four.
+
+**Rejected:**
+- go-oscal's `MappingCollection` type. It cannot decode SPARC's array-shaped `mappings` (docs/dev/go-oscal-mapping-collection-mappings.md).
+- A base control's themes for an enhancement the crosswalk does not name. FedRAMP lists enhancements explicitly, so inheriting them would be a mapping nobody made.
 
 ---
 

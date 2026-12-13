@@ -270,7 +270,7 @@ func TestAMilestoneDueSoonMarksTheCellWorsening(t *testing.T) {
 	}{
 		"none": {nil, false}, "inside the window": {&soon, true}, "past the window": {&late, false},
 	} {
-		_, cell := aggregate([]assessment{{family: "SI", nist: true, expires: &far, milestone: c.milestone}}, 1, fixtureHorizon)
+		_, cell := aggregate("SI", []assessment{{family: "SI", nist: true, expires: &far, milestone: c.milestone}}, 1, fixtureHorizon)
 		if cell.Worsening != c.worsening {
 			t.Errorf("%s: worsening=%v, want %v", name, cell.Worsening, c.worsening)
 		}
@@ -404,7 +404,7 @@ func TestCellsNameTheirEvidence(t *testing.T) {
 	if party == "" {
 		t.Fatal("no persona holds a role on Grants")
 	}
-	ev, ok := v.CellEvidence(party, node, "IA", fixtureHorizon)
+	ev, ok := v.CellEvidence(party, node, "IA", fixtureHorizon, AxisNIST)
 	if !ok || len(ev) == 0 {
 		t.Fatalf("IA cell on Grants has no evidence (ok=%v)", ok)
 	}
@@ -436,14 +436,14 @@ func TestCellsNameTheirEvidence(t *testing.T) {
 	if !fromProvider {
 		t.Error("the provider's assessment results are not named, although ia-5 is down because of them")
 	}
-	if _, ok := v.CellEvidence(party, node, "ZZ", fixtureHorizon); ok {
+	if _, ok := v.CellEvidence(party, node, "ZZ", fixtureHorizon, AxisNIST); ok {
 		t.Error("evidence for a column that is not drawn")
 	}
 
 	// A cell with a POA&M behind it names the item.
 	var withPOAM bool
 	for _, col := range []string{"AC", "AU", "CM", "CP", "IA", "IR", "PS", "RA", "SC", "SI"} {
-		ev, _ := v.CellEvidence(party, node, col, fixtureHorizon)
+		ev, _ := v.CellEvidence(party, node, col, fixtureHorizon, AxisNIST)
 		for _, e := range ev {
 			withPOAM = withPOAM || e.Kind == "poam-item" && e.Path == poamGrants
 		}

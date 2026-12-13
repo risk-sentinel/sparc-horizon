@@ -74,10 +74,11 @@ func TestExportLinksResolveAndVerify(t *testing.T) {
 	}
 	// The component definition is there because the Portal's off-axis
 	// controls key their chain on it; without it they do not recompute (#19,
-	// P2-2).
-	models := []string{"system-security-plan", "assessment-results", "plan-of-action-and-milestones", "component-definition"}
+	// P2-2). The KSI crosswalk is there because every answer on the KSI axis
+	// is placed through it (P2-5).
+	models := []string{"system-security-plan", "assessment-results", "plan-of-action-and-milestones", "component-definition", "mapping-collection"}
 	if len(body.Documents) != len(models) {
-		t.Fatalf("export lists %d documents, want %d (SSP, AR, POA&M, component definition)", len(body.Documents), len(models))
+		t.Fatalf("export lists %d documents, want %d (SSP, AR, POA&M, component definition, KSI crosswalk)", len(body.Documents), len(models))
 	}
 	for i, d := range body.Documents {
 		if d.Model != models[i] {
@@ -85,9 +86,11 @@ func TestExportLinksResolveAndVerify(t *testing.T) {
 		}
 		// A component definition is shared: it is served to a caller who
 		// can see any boundary that uses it, which the other organization's
-		// Grants does. Everything else is the Portal's alone.
+		// Grants does. So is the KSI crosswalk, which every boundary exports:
+		// it is FedRAMP's, and says nothing about any boundary. Everything
+		// else is the Portal's alone.
 		other := iso.ID
-		if d.Model == "component-definition" {
+		if d.Model == "component-definition" || d.Model == "mapping-collection" {
 			other = ""
 			if !exports(t, h, iso.ID, d.Href) {
 				t.Errorf("%s is served to %s, whose export does not list it", d.Href, iso.ID)

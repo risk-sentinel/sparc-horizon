@@ -13,6 +13,10 @@
 //     organization's (or the federation's) has a row per child and rolls up
 //     every boundary beneath it. A system has no heat of its own: it is a row
 //     in its boundary's.
+//   - by axis: 800-53 families, and KSI themes placed through the crosswalk
+//     (#19, P2-5). The KSI heat files a control under every theme that
+//     names it, so it is not the same work as the 800-53 heat, and it is
+//     judged on its own (owner ruling 2026-12-12).
 //
 // A class with fewer samples than the minimum fails, as does any request that
 // is not a 200: a measurement that did not happen is not a pass.
@@ -55,14 +59,22 @@ const (
 type Class struct {
 	Dates Dates
 	Tier  Tier
+	Axis  view.Axis
 }
 
-func (c Class) String() string { return string(c.Dates) + " dates, " + string(c.Tier) + " tier" }
-
-// Classes are every judged class, in report order.
-var Classes = []Class{
-	{Stored, Boundary}, {Live, Boundary}, {Stored, Above}, {Live, Above},
+func (c Class) String() string {
+	return string(c.Dates) + " dates, " + string(c.Tier) + " tier, " + string(c.Axis) + " axis"
 }
+
+// Classes are every judged class, in report order: each axis, and within it
+// each tier and date.
+var Classes = func() []Class {
+	var out []Class
+	for _, a := range view.Axes {
+		out = append(out, Class{Stored, Boundary, a}, Class{Live, Boundary, a}, Class{Stored, Above, a}, Class{Live, Above, a})
+	}
+	return out
+}()
 
 // Percentile is the nearest-rank p-th percentile (0 < p <= 1) of sorted: the
 // ceil(p*n)-th smallest sample. It is a sample that was observed, never an
@@ -157,9 +169,10 @@ func (v Verdict) Markdown() string {
 	fmt.Fprintf(&b, "## Performance gate (heat p95): %s\n\n", result)
 	fmt.Fprintf(&b, "Threshold: p95 under %v in every class, at least %d requests each. Personas: %s. Nodes: %d.\n\n",
 		v.Gate.Threshold, v.Gate.Min, strings.Join(v.Result.Personas, ", "), v.Result.Nodes)
-	b.WriteString("| Dates | Tier | Requests | p50 | p95 | p99 | Max |\n|---|---|---:|---:|---:|---:|---:|\n")
+	const header = "| Axis | Dates | Tier | Requests | p50 | p95 | p99 | Max |\n|---|---|---|---:|---:|---:|---:|---:|\n"
+	b.WriteString(header)
 	row := func(s Summary) {
-		fmt.Fprintf(&b, "| %s | %s | %d | %s | %s | %s | %s |\n", s.Class.Dates, s.Class.Tier, s.Count,
+		fmt.Fprintf(&b, "| %s | %s | %s | %d | %s | %s | %s | %s |\n", s.Class.Axis, s.Class.Dates, s.Class.Tier, s.Count,
 			msOf(s.P50), msOf(s.P95), msOf(s.P99), msOf(s.Max))
 	}
 	for _, s := range v.Summaries {
@@ -167,7 +180,7 @@ func (v Verdict) Markdown() string {
 	}
 	if len(v.Concurrent) > 0 {
 		fmt.Fprintf(&b, "\nReported, not gated: the boundary with %d concurrent clients.\n\n", v.Result.Concurrency)
-		b.WriteString("| Dates | Tier | Requests | p50 | p95 | p99 | Max |\n|---|---|---:|---:|---:|---:|---:|\n")
+		b.WriteString(header)
 		for _, s := range v.Concurrent {
 			row(s)
 		}
@@ -305,7 +318,13 @@ func concurrent(ctx context.Context, o Options, targets []target, r *Result) map
 	if len(work) == 0 {
 		return out
 	}
-	q := &queue{work: work, total: o.Min * 2} // both date classes of the boundary
+	boundaryClasses := 0
+	for _, c := range Classes {
+		if c.Tier == Boundary {
+			boundaryClasses++
+		}
+	}
+	q := &queue{work: work, total: o.Min * boundaryClasses}
 	var wg sync.WaitGroup
 	for range o.Concurrency {
 		wg.Go(func() {
@@ -350,9 +369,13 @@ func (q *queue) record(r *Result, out map[Class][]time.Duration, t target, d tim
 }
 
 // fetch times one heat request, to the last byte of the body, then checks
-// outside the timed span that the body is the heat it should be.
+// outside the timed span that the body is the heat it should be, on the axis
+// asked for.
 func fetch(ctx context.Context, o Options, t target) (time.Duration, error) {
 	u := o.Base + "/v1/nodes/" + url.PathEscape(t.node) + "/heat?horizon=" + t.at
+	if t.class.Axis != view.AxisNIST {
+		u += "&axis=" + url.QueryEscape(string(t.class.Axis))
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return 0, err
@@ -373,10 +396,14 @@ func fetch(ctx context.Context, o Options, t target) (time.Duration, error) {
 		return 0, fmt.Errorf("GET %s as %s: %s", u, t.persona, resp.Status)
 	}
 	var heat struct {
+		Axis string            `json:"axis"`
 		Rows []json.RawMessage `json:"rows"`
 	}
 	if err := json.Unmarshal(body, &heat); err != nil {
 		return 0, fmt.Errorf("GET %s: %w", u, err)
+	}
+	if heat.Axis != string(t.class.Axis) {
+		return 0, fmt.Errorf("GET %s as %s: a heat on the %q axis", u, t.persona, heat.Axis)
 	}
 	if len(heat.Rows) != t.rows {
 		return 0, fmt.Errorf("GET %s as %s: %d rows, and the tree shows %d children", u, t.persona, len(heat.Rows), t.rows)
@@ -392,7 +419,7 @@ var ErrNothingToMeasure = errors.New("perf: a class has nothing to measure")
 var ErrNoBoundary = errors.New("perf: no persona sees the boundary")
 
 // plan lists the requests: for every persona that sees the boundary, the
-// boundary and every ancestor it sees, at every date.
+// boundary and every ancestor it sees, at every date, on every axis.
 func plan(ctx context.Context, o Options) ([]target, []string, int, error) {
 	var personas []view.Persona
 	if err := getJSON(ctx, o, o.Base+"/mock/personas", "", &personas); err != nil {
@@ -415,22 +442,32 @@ func plan(ctx context.Context, o Options) ([]target, []string, int, error) {
 		names = append(names, p.ID)
 		nodes = max(nodes, len(picked))
 		for _, n := range picked {
-			tier := Above
-			if n.NodeType == tree.Boundary {
-				tier = Boundary
-			}
-			for _, d := range o.Stored {
-				out = append(out, target{p.ID, n.ID, o.Today.AddDate(0, 0, d).Format(view.DateLayout), Class{Stored, tier}, len(n.Children)})
-			}
-			for _, d := range o.Live {
-				out = append(out, target{p.ID, n.ID, o.Today.AddDate(0, 0, d).Format(view.DateLayout), Class{Live, tier}, len(n.Children)})
-			}
+			out = append(out, targetsOf(o, p.ID, n)...)
 		}
 	}
 	if len(out) == 0 {
 		return nil, nil, 0, fmt.Errorf("%w %q", ErrNoBoundary, o.Boundary)
 	}
 	return out, names, nodes, nil
+}
+
+// targetsOf are one persona's requests for one node: every date, on every
+// axis.
+func targetsOf(o Options, persona string, n *tree.Node) []target {
+	tier := Above
+	if n.NodeType == tree.Boundary {
+		tier = Boundary
+	}
+	var out []target
+	for _, axis := range view.Axes {
+		for _, d := range o.Stored {
+			out = append(out, target{persona, n.ID, o.Today.AddDate(0, 0, d).Format(view.DateLayout), Class{Stored, tier, axis}, len(n.Children)})
+		}
+		for _, d := range o.Live {
+			out = append(out, target{persona, n.ID, o.Today.AddDate(0, 0, d).Format(view.DateLayout), Class{Live, tier, axis}, len(n.Children)})
+		}
+	}
+	return out
 }
 
 // pick is the boundary named name and its ancestors, or nothing when the tree

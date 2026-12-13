@@ -136,7 +136,7 @@ func TestEveryEndpointAnswersAndRefuses(t *testing.T) {
 		}
 	}
 	exp, ok := v.Export(p.PartyUUID, "ods-portal")
-	heat, hok := v.Heat(p.PartyUUID, node, fixtureToday)
+	heat, hok := v.Heat(p.PartyUUID, node, fixtureToday, view.AxisNIST)
 	if !ok || !hok || len(heat.Columns) == 0 || chain == "" {
 		t.Fatalf("premise: persona %s sees a node, a chain and ods-portal", p.ID)
 	}

@@ -22,7 +22,7 @@ jobs:
     name: OpenAPI lint
     runs-on: ubuntu-latest
     # Node and npm come from the org's CI image, pinned by digest (#147):
-    # sparc-ci-runner v0.12.0, Node 24.22.3, the Node web/.node-version pins. The
+    # sparc-ci-runner v0.13.0, Node 26.15.0, the Node web/.node-version pins. The
     # first step asserts they still agree. It runs as uid 1001, the hosted
     # runner's uid, so the workspace is writable without options.
     #
@@ -35,7 +35,7 @@ jobs:
     # 2026-12-04): credentials go only where a fork PR never pulls, which is the
     # main-only Sonar emit, the PR-findings job (it skips forks before the
     # pull) and the recompute audit (a step login, which can be skipped).
-    container: risksentinel/sparc-ci-runner@sha256:696b62cd851554b91d4ffd592f14add83f4346a2d053574cbc0a8ec955f33935  # v0.12.0
+    container: risksentinel/sparc-ci-runner@sha256:ca630b685e97e970acf7fb19167e80da2d4e648c40b34a536c76760a2d98c2bc  # v0.13.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -86,7 +86,7 @@ jobs:
     name: Namespace schema
     runs-on: ubuntu-latest
     # Node from sparc-ci-runner by digest; see the openapi job (#147).
-    container: risksentinel/sparc-ci-runner@sha256:696b62cd851554b91d4ffd592f14add83f4346a2d053574cbc0a8ec955f33935  # v0.12.0
+    container: risksentinel/sparc-ci-runner@sha256:ca630b685e97e970acf7fb19167e80da2d4e648c40b34a536c76760a2d98c2bc  # v0.13.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -177,7 +177,7 @@ jobs:
     name: Fixture namespace props
     runs-on: ubuntu-latest
     # Node from sparc-ci-runner by digest; see the openapi job (#147).
-    container: risksentinel/sparc-ci-runner@sha256:696b62cd851554b91d4ffd592f14add83f4346a2d053574cbc0a8ec955f33935  # v0.12.0
+    container: risksentinel/sparc-ci-runner@sha256:ca630b685e97e970acf7fb19167e80da2d4e648c40b34a536c76760a2d98c2bc  # v0.13.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -293,7 +293,7 @@ jobs:
     # for shellcheck. A runner bump that moves either fails this job instead
     # of silently changing what the lint measures. Pulled anonymously; see
     # the openapi job (#147).
-    container: risksentinel/sparc-ci-runner@sha256:696b62cd851554b91d4ffd592f14add83f4346a2d053574cbc0a8ec955f33935  # v0.12.0
+    container: risksentinel/sparc-ci-runner@sha256:ca630b685e97e970acf7fb19167e80da2d4e648c40b34a536c76760a2d98c2bc  # v0.13.0
     # A container job's default shell is `sh -e`; bash keeps the hosted
     # runner's semantics these scripts were written for (pipefail, <<<).
     defaults:
@@ -458,3 +458,23 @@ jobs:
           done
           [ "$fail" -eq 0 ] && echo "PASS — all nine phases present in both planner copies."
           exit "$fail"
+
+      - name: The image builds web/ on the pinned Node
+        run: |
+          set -euo pipefail
+          # The Dockerfile's web stage installs Node from the nodejs.org tarball
+          # at its own NODE_VERSION, and web/.node-version is the Node CI tests
+          # on (held to the runner above). Dependabot tracks neither, so this is
+          # what keeps the image from building web/ on a Node CI never ran.
+          want="$(cat web/.node-version)"
+          have="$(sed -n 's/^ARG NODE_VERSION=\(.*\)$/\1/p' Dockerfile)"
+          echo "Dockerfile NODE_VERSION ${have:-<none>} (web/.node-version pins ${want})"
+          if [ -z "${have}" ] || [ "$(grep -c '^ARG NODE_VERSION=' Dockerfile)" -ne 1 ]; then
+            echo "::error::The Dockerfile needs exactly one 'ARG NODE_VERSION=' line."
+            exit 1
+          fi
+          if [ "${have}" != "${want}" ]; then
+            echo "::error::The Dockerfile builds web/ on Node ${have}, but web/.node-version pins ${want}. Move NODE_VERSION and its two checksums with the pin."
+            exit 1
+          fi
+          echo "PASS — the image builds web/ on Node ${want}, as pinned."

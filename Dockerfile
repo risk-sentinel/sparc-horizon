@@ -8,8 +8,11 @@
 # and re-measure with the scanners.
 #   golang 1.27.5    (the Go of sparc-ci-runner v0.13.0, which ci.yml tests on)
 #   ubi10/ubi 10.3   (builder for the runtime root filesystem, never shipped)
-#   ubi10/nodejs-24-minimal 10.3-1796104840, Node 24.22.3 (builds web/, never shipped)
-ARG NODE_IMAGE=registry.access.redhat.com/ubi10/nodejs-24-minimal@sha256:ec698afc010b394f4fd4f4dbf0ee483a2e997b50e5a8e2e5b25cf970204335cd
+# Node for the web/ build (never shipped) is the nodejs.org release tarball on
+# the UBI builder, sha256-pinned per architecture in the web stage (SI-7).
+# NODE_VERSION must equal web/.node-version, the Node CI tests on; contracts.yml
+# fails the PR otherwise. Move it, and both checksums, with that pin.
+ARG NODE_VERSION=26.15.0
 ARG GO_IMAGE=golang@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb
 # Go's FIPS 140-3 module (#165). THE pin: build-sign-publish.yml's binaries job
 # reads this line rather than repeating it, so the image and the CLI binaries
@@ -22,7 +25,35 @@ ARG UBI_BUILDER=registry.access.redhat.com/ubi10/ubi@sha256:73ea54bfbfb586075bd3
 
 # The HUD (#122): static files, so built once on the build platform. The lockfile
 # is the whole dependency set and install scripts never run (web/.npmrc).
-FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS web
+FROM --platform=$BUILDPLATFORM ${UBI_BUILDER} AS web
+ARG BUILDARCH
+ARG NODE_VERSION
+# libatomic is the one library the upstream Linux build needs that the UBI
+# builder lacks. The checksums are nodejs.org's SHASUMS256.txt for this release;
+# extracting with --no-same-owner keeps the tarball's uid 1001 entries
+# root-owned, and the version checks fail the build on any other Node or npm.
+RUN case "${BUILDARCH}" in \
+      amd64) nodearch=x64;   sha=a531f5c08156828506cb0db029ef0ed4c4411482a2961763bcb1408ff2dbc0c0 ;; \
+      arm64) nodearch=arm64; sha=7fee839b2ac4e5f1ed4cf56c2e484b317e9ca8e06b7829fa10ba465a98251e67 ;; \
+      *) echo "unsupported BUILDARCH ${BUILDARCH}" >&2; exit 1 ;; \
+    esac \
+    && dnf --setopt=install_weak_deps=False --setopt=tsflags=nodocs -y install libatomic-14.4.1-5.el10_3 \
+    && dnf clean all \
+    && rm -rf /var/cache/dnf \
+    && curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL -o /tmp/node.tar.gz \
+      "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${nodearch}.tar.gz" \
+    && printf '%s  %s\n' "${sha}" /tmp/node.tar.gz > /tmp/node.sha256 \
+    && sha256sum -c /tmp/node.sha256 \
+    && mkdir -p /opt/node \
+    && tar -xzf /tmp/node.tar.gz --no-same-owner -C /opt/node --strip-components=1 \
+    && rm -f /tmp/node.tar.gz /tmp/node.sha256 \
+    && test "$(/opt/node/bin/node --version)" = "v${NODE_VERSION}" \
+    && test "$(PATH=/opt/node/bin:${PATH} npm --version)" = "11.21.3"
+# The build runs as uid 1001 with a home of its own for npm's cache, as the
+# UBI Node images set it up.
+ENV PATH=/opt/node/bin:${PATH} HOME=/opt/app-root
+RUN mkdir -p /opt/app-root/src && chown -R 1001:0 /opt/app-root
+USER 1001
 WORKDIR /opt/app-root/src
 COPY --chown=1001:0 web/package.json web/package-lock.json web/.npmrc ./
 RUN npm ci --ignore-scripts --no-audit --no-fund

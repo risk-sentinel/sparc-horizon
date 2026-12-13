@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to the beads board, which hold
 to [`security_baseline.md`](security_baseline.md), which holds the baseline and
 sequencing, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-13 (#203, Go 1.27.5). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-13 (#203, Node 26). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,16 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-13 — #203 (Node 26, card p2i) — `feature/203_node_26`
+
+**In flight:** the branch until the PR opens; card p2i holds the plan and the measurements. The PR closes #203 and supersedes Dependabot #198, whose `@types/node` 26.6.12 change it carries line for line.
+
+**Chosen here (owner, 2026-12-13):** UBI's newest `nodejs-26-minimal` (built 2026-12-10) ships Node 26.13.1; the runner ships 26.15.0. Rather than let the image build on a Node CI never ran, the web stage installs the nodejs.org tarball on the pinned UBI builder, sha256-pinned per architecture, and a `contracts.yml` step holds `ARG NODE_VERSION` to `web/.node-version`.
+
+**Rejected:** UBI's Node 26 image a patch behind (a loosened match); waiting for Red Hat's 26.15 (timing not ours); the official `node` Debian image (a base-provenance change for the build).
 
 ---
 

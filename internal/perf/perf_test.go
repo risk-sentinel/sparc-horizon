@@ -44,7 +44,7 @@ func TestPercentileIsNearestRank(t *testing.T) {
 
 func TestSummariseSortsACopy(t *testing.T) {
 	in := ms(30, 10, 20)
-	s := Summarise(Class{Dates: Stored, Tier: Boundary}, in)
+	s := Summarise(Class{Dates: Stored, Tier: Boundary, Axis: view.AxisNIST}, in)
 	if s.Count != 3 || s.P50 != 20*time.Millisecond || s.Max != 30*time.Millisecond {
 		t.Errorf("%+v", s)
 	}
@@ -62,7 +62,7 @@ func twenty(slowest int) []time.Duration {
 }
 
 func TestTheGateJudgesTheNinetyFifthPercentile(t *testing.T) {
-	c := Class{Dates: Live, Tier: Boundary}
+	c := Class{Dates: Live, Tier: Boundary, Axis: view.AxisKSI}
 	with := func(s []time.Duration) Result {
 		all := map[Class][]time.Duration{}
 		for _, k := range Classes {
@@ -85,7 +85,7 @@ func TestTheGateJudgesTheNinetyFifthPercentile(t *testing.T) {
 }
 
 func TestTheGateRefusesTooFewSamples(t *testing.T) {
-	c := Class{Dates: Stored, Tier: Above}
+	c := Class{Dates: Stored, Tier: Above, Axis: view.AxisNIST}
 	v := gate().Judge(Result{Samples: map[Class][]time.Duration{c: ms(1, 1, 1)}})
 	if v.Pass || !strings.Contains(strings.Join(v.Reasons, ";"), "3 requests") {
 		t.Errorf("%+v", v)
@@ -118,9 +118,13 @@ type fakeHorizon struct {
 	noParent     bool
 	boundaryCost time.Duration
 	aboveCost    time.Duration
-	status       int
-	emptyHeat    bool
-	requests     atomic.Int64
+	// ksiCost is added to every KSI heat; wrongAxis answers the 800-53 heat
+	// whatever axis is asked for.
+	ksiCost   time.Duration
+	wrongAxis bool
+	status    int
+	emptyHeat bool
+	requests  atomic.Int64
 }
 
 func (f *fakeHorizon) handler() http.Handler {
@@ -152,6 +156,13 @@ func (f *fakeHorizon) handler() http.Handler {
 			http.Error(w, "no horizon", http.StatusBadRequest)
 			return
 		}
+		axis := r.URL.Query().Get("axis")
+		if axis == "" || f.wrongAxis {
+			axis = "800-53"
+		}
+		if axis == "ksi" {
+			time.Sleep(f.ksiCost)
+		}
 		switch r.PathValue("id") {
 		case "b":
 			time.Sleep(f.boundaryCost)
@@ -171,7 +182,7 @@ func (f *fakeHorizon) handler() http.Handler {
 		if f.emptyHeat {
 			rows = 0
 		}
-		_, _ = w.Write([]byte(`{"rows":[` + strings.TrimSuffix(strings.Repeat(`{},`, rows), ",") + `]}`))
+		_, _ = w.Write([]byte(`{"axis":"` + axis + `","rows":[` + strings.TrimSuffix(strings.Repeat(`{},`, rows), ",") + `]}`))
 	})
 	return mux
 }
@@ -221,6 +232,41 @@ func TestASlowBoundaryFailsBesideAFastOrganization(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(v.Reasons, ";"), "boundary") {
 		t.Errorf("reasons %v do not name the boundary tier", v.Reasons)
+	}
+}
+
+// A fast 800-53 heat must not hide a slow KSI heat: each axis is judged on
+// its own (#19, P2-5).
+func TestASlowKSIAxisFailsBesideAFast80053Axis(t *testing.T) {
+	f := &fakeHorizon{systems: 3, ksiCost: 40 * time.Millisecond}
+	srv := httptest.NewServer(f.handler())
+	defer srv.Close()
+	r, err := Run(context.Background(), options(srv.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := (Gate{Threshold: 30 * time.Millisecond, Min: 10}).Judge(r)
+	if v.Pass {
+		t.Fatalf("a slow KSI axis passed: %+v", v.Summaries)
+	}
+	for _, reason := range v.Reasons {
+		if !strings.Contains(reason, "ksi axis") {
+			t.Errorf("an 800-53 class failed, or a reason does not name the axis: %s", reason)
+		}
+	}
+}
+
+// A heat on the wrong axis is not an answer to the question asked.
+func TestRunRefusesAHeatOnTheWrongAxis(t *testing.T) {
+	f := &fakeHorizon{systems: 2, wrongAxis: true}
+	srv := httptest.NewServer(f.handler())
+	defer srv.Close()
+	r, err := Run(context.Background(), options(srv.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Failures) == 0 || !strings.Contains(r.Failures[0], `"800-53" axis`) {
+		t.Fatalf("an 800-53 heat was accepted for axis=ksi: %v", r.Failures)
 	}
 }
 
@@ -292,7 +338,7 @@ func TestConcurrentSamplesAreReportedNotJudged(t *testing.T) {
 	for _, c := range Classes {
 		all[c] = twenty(1)
 	}
-	slow := map[Class][]time.Duration{{Stored, Boundary}: twenty(5000)}
+	slow := map[Class][]time.Duration{{Stored, Boundary, view.AxisNIST}: twenty(5000)}
 	v := gate().Judge(Result{Samples: all, Concurrent: slow, Concurrency: 8})
 	if !v.Pass || len(v.Concurrent) != 1 || !strings.Contains(v.Markdown(), "8 concurrent clients") {
 		t.Errorf("%+v", v)
@@ -309,8 +355,15 @@ func TestRunMeasuresConcurrentlyWhenAsked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := len(r.Concurrent[Class{Stored, Boundary}]) + len(r.Concurrent[Class{Live, Boundary}]); n != 2*o.Min {
-		t.Errorf("%d concurrent samples, want %d", n, 2*o.Min)
+	n := 0
+	for c, s := range r.Concurrent {
+		if c.Tier != Boundary {
+			t.Errorf("concurrent samples in the %v", c)
+		}
+		n += len(s)
+	}
+	if n != 4*o.Min { // both dates on both axes
+		t.Errorf("%d concurrent samples, want %d", n, 4*o.Min)
 	}
 }
 
@@ -338,7 +391,7 @@ func TestMarkdownReportsEveryClass(t *testing.T) {
 	}
 	v := gate().Judge(Result{Samples: all, Personas: []string{"prod-ao"}})
 	md := v.Markdown()
-	for _, want := range []string{"stored", "live", "boundary", "above", "p95", "PASS"} {
+	for _, want := range []string{"stored", "live", "boundary", "above", "800-53", "ksi", "p95", "PASS"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("markdown lacks %q:\n%s", want, md)
 		}

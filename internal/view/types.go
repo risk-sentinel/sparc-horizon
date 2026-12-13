@@ -21,12 +21,17 @@ type Row struct {
 
 // Heat is the heatmap response.
 type Heat struct {
-	Node      string   `json:"node"`
-	Horizon   string   `json:"horizon"`
-	Axis      string   `json:"axis"`
-	Columns   []string `json:"columns"`
-	Collapsed []string `json:"collapsed"`
-	Rows      []Row    `json:"rows"`
+	Node    string `json:"node"`
+	Horizon string `json:"horizon"`
+	Axis    string `json:"axis"`
+	// Mapping and OffAxis are on the KSI axis only: the crosswalk the
+	// columns were placed through, and how many controls beneath the node
+	// it places under no theme (#19, P2-5).
+	Mapping   *MappingRef `json:"mapping,omitempty"`
+	OffAxis   *int        `json:"offAxis,omitempty"`
+	Columns   []string    `json:"columns"`
+	Collapsed []string    `json:"collapsed"`
+	Rows      []Row       `json:"rows"`
 }
 
 // Control is one control in a cell drill-down, with why it is down.
@@ -38,6 +43,9 @@ type Control struct {
 	Expires   string `json:"expires,omitempty"`
 	BlocksATO bool   `json:"blocksAto"`
 	Chain     string `json:"chain"`
+	// Via is on the KSI axis only: the indicators that place the control in
+	// the column, sorted.
+	Via []string `json:"via,omitempty"`
 }
 
 // CellDetail is the cell drill-down response.

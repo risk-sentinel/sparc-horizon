@@ -1,0 +1,96 @@
+{
+  "node": "f7de308a-5555-5e35-be6a-029ad885320e",
+  "horizon": "2026-10-15",
+  "axis": "ksi",
+  "mapping": {
+    "uuid": "48117f19-d561-569d-b540-5eca445a9c28",
+    "title": "FedRAMP 20x KSI to NIST SP 800-53 Rev 5",
+    "version": "2026.11.02.01"
+  },
+  "offAxis": 4,
+  "columns": [
+    "IAM",
+    "MLA",
+    "SVC"
+  ],
+  "collapsed": [
+    "CNA",
+    "RPL"
+  ],
+  "rows": [
+    {
+      "id": "78d2ee1e-5677-502e-910d-aad763832309",
+      "name": "Portal Web Tier",
+      "cells": [
+        {
+          "col": "IAM",
+          "state": "nominal",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": true
+        },
+        {
+          "col": "MLA",
+          "state": "nominal",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": false
+        },
+        {
+          "col": "SVC",
+          "state": "nominal",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": false
+        }
+      ]
+    },
+    {
+      "id": "e0c4e151-6e8c-5bcf-8be5-eb674b498b2e",
+      "name": "Portal API",
+      "cells": [
+        {
+          "col": "IAM",
+          "state": "degraded",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": true
+        },
+        {
+          "col": "MLA",
+          "state": "degraded",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": false
+        },
+        {
+          "col": "SVC",
+          "state": "degraded",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": false
+        }
+      ]
+    },
+    {
+      "id": "193c0b92-191f-51ae-8155-18c027ae2d92",
+      "name": "Portal Edge Cache",
+      "cells": [
+        {
+          "col": "MLA",
+          "state": "nominal",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": false
+        },
+        {
+          "col": "SVC",
+          "state": "nominal",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": false
+        }
+      ]
+    }
+  ]
+}

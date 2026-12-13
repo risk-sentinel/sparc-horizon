@@ -49,7 +49,7 @@ func (g *Generator) readme(tree Tree) []byte {
 		"",
 		"| Directory | Files | What |",
 		"|---|---|---|",
-		"| `oscal/` | "+itoa(oscalDocs)+" | Catalogs, the profile, the inherited component definition, and one SSP, assessment-results and POA&M per boundary |",
+		"| `oscal/` | "+itoa(oscalDocs)+" | Catalogs, the profile, the inherited component definition, FedRAMP's KSI to 800-53 crosswalk as SPARC exports it, and one SSP, assessment-results and POA&M per boundary |",
 		"| `evidence/` | "+itoa(evidenceFiles)+" | The artifacts the back-matter resources hash. Synthetic content; the digests are of these bytes |",
 		"| `sparc/` | "+itoa(sparcFiles)+" | SPARC Delivery API responses, byte-shaped as the API serves them: `{data, meta}`, paginated. Discovery and addressing only — `ssp_documents[].uuid` is the single OSCAL identifier |",
 		"",

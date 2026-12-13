@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/defenseunicorns/go-oscal/src/pkg/validation"
 )
 
 // update rewrites the recorded measurements. The probe measures something this
@@ -317,6 +319,20 @@ func TestFixtureFederationIsSelfConsistent(t *testing.T) {
 			t.Errorf("%s: %v", p, err)
 			continue
 		}
+		// The KSI crosswalk is written as SPARC exports it, with `mappings`
+		// as the schema's array, which go-oscal's types cannot decode
+		// (docs/dev/go-oscal-mapping-collection-mappings.md). The generator
+		// does not write it through those types, so there is no emitter and
+		// parser to agree; it is held to the schema instead, the stronger
+		// claim.
+		if model, _ := Model(b); model == "mapping-collection" {
+			if err := validateSchema(b); err != nil {
+				t.Errorf("%s: %v", filepath.Base(p), err)
+				continue
+			}
+			probed++
+			continue
+		}
 		version, err := Version(b)
 		if err != nil {
 			t.Errorf("%s: %v", p, err)
@@ -363,3 +379,12 @@ func goOscalVersion(t *testing.T) string {
 
 func itoa(n int) string     { return strconv.Itoa(n) }
 func quote(s string) string { return strconv.Quote(s) }
+
+// validateSchema holds a document to the OSCAL schema its version declares.
+func validateSchema(b []byte) error {
+	v, err := validation.NewValidator(b)
+	if err != nil {
+		return err
+	}
+	return v.Validate()
+}

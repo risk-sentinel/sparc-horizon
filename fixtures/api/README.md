@@ -50,3 +50,11 @@ Heat and cell responses carry NIST families only. The fixtures also contain AWS 
 controls, reaching a boundary through an inherited component definition — they are **off this
 axis** until SPARC's crosswalk maps them (`sparc#1103`). Putting `ACM` beside `AC` would claim
 a mapping this repository does not own.
+
+## The KSI axis
+
+`heat-ksi/` and `cell-ksi/` are the same nodes with `axis=ksi`: columns are FedRAMP 20x KSI
+themes, placed through `oscal/mapping-fedramp-20x-ksi.json`, FedRAMP's own crosswalk written as
+SPARC exports it. A control is under a theme when one of the theme's indicators names its exact
+id; the heat names the crosswalk in `mapping` and counts the controls it places nowhere in
+`offAxis`, and each control in a cell lists the indicators that placed it in `via`.

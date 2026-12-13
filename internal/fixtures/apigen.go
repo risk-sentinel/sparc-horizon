@@ -57,7 +57,8 @@ func (g *Generator) apiResponses(tree Tree) (map[string]any, error) {
 }
 
 // heatResponses adds a persona's heat for every node with rows (its root, and
-// each boundary beneath it), and a cell for each drawn column.
+// each boundary beneath it), and a cell for each drawn column, on each axis:
+// `heat/` and `cell/` on 800-53, `heat-ksi/` and `cell-ksi/` on KSI themes.
 func (g *Generator) heatResponses(out map[string]any, v *view.View, p Persona, visible []Boundary) {
 	nodes := []string{}
 	if p.NodeType == "organization" {
@@ -66,18 +67,29 @@ func (g *Generator) heatResponses(out map[string]any, v *view.View, p Persona, v
 	for _, b := range visible {
 		nodes = append(nodes, g.sspUUID(b))
 	}
-	for _, id := range nodes {
-		heat, ok := v.Heat(p.PartyUUID, id, Horizon)
-		if !ok {
-			continue
-		}
-		out[pathAPI(p.ID, "heat", id+".json")] = heat
-		for _, col := range heat.Columns {
-			if cell, ok := v.Cell(p.PartyUUID, id, col, Horizon); ok {
-				out[pathAPI(p.ID, "cell", id+"--"+strings.ToLower(col)+".json")] = cell
+	for _, axis := range view.Axes {
+		heatDir, cellDir := goldenDirs(axis)
+		for _, id := range nodes {
+			heat, ok := v.Heat(p.PartyUUID, id, Horizon, axis)
+			if !ok {
+				continue
+			}
+			out[pathAPI(p.ID, heatDir, id+".json")] = heat
+			for _, col := range heat.Columns {
+				if cell, ok := v.Cell(p.PartyUUID, id, col, Horizon, axis); ok {
+					out[pathAPI(p.ID, cellDir, id+"--"+strings.ToLower(col)+".json")] = cell
+				}
 			}
 		}
 	}
+}
+
+// goldenDirs are where a persona's heat and cell goldens on an axis go.
+func goldenDirs(axis view.Axis) (heat, cell string) {
+	if axis == view.AxisKSI {
+		return "heat-ksi", "cell-ksi"
+	}
+	return "heat", "cell"
 }
 
 func (g *Generator) boundariesFor(p Persona) []Boundary {
@@ -187,6 +199,14 @@ func apiReadme(personas []Persona) string {
 		"controls, reaching a boundary through an inherited component definition — they are **off this",
 		"axis** until SPARC's crosswalk maps them (`sparc#1103`). Putting `ACM` beside `AC` would claim",
 		"a mapping this repository does not own.",
+		"",
+		"## The KSI axis",
+		"",
+		"`heat-ksi/` and `cell-ksi/` are the same nodes with `axis=ksi`: columns are FedRAMP 20x KSI",
+		"themes, placed through `oscal/mapping-fedramp-20x-ksi.json`, FedRAMP's own crosswalk written as",
+		"SPARC exports it. A control is under a theme when one of the theme's indicators names its exact",
+		"id; the heat names the crosswalk in `mapping` and counts the controls it places nowhere in",
+		"`offAxis`, and each control in a cell lists the indicators that placed it in `via`.",
 	)
 	return b.String()
 }

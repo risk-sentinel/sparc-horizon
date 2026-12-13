@@ -177,6 +177,19 @@ action is a blocker: `Resolve ia-5 on Identity Services`, *"An open risk on this
 authorization for Identity Services."* Its chain carries a `finding`, a `risk` and a `poamItem`,
 and `blocksAto` is `true`.
 
+**The same heat on the KSI axis.** `axis=ksi` swaps the families for FedRAMP 20x KSI themes,
+placed through FedRAMP's crosswalk, which the fixtures carry as SPARC exports it:
+
+```bash
+curl -s -H "$AO" "$B/v1/nodes/$ORG/heat?axis=ksi" | jq -c '{columns, offAxis, mapping: .mapping.title}'
+curl -s -H "$AO" "$B/v1/nodes/$ORG/cell?axis=ksi&col=IAM" | jq -c '.controls[0] | {controlId, via}'
+```
+
+The first prints `{"columns":["IAM","SVC","CNA","MLA"],"offAxis":4,"mapping":"FedRAMP 20x KSI to NIST SP 800-53 Rev 5"}`.
+The four off the axis are the AWS Security Hub controls, which no indicator names. The second
+prints `{"controlId":"ia-5","via":["ksi-iam-apm"]}`: the indicator that put `ia-5` under `IAM`. A
+column from the other axis (`col=IA` with `axis=ksi`) is a 404, and `axis=csf` is a 400.
+
 ## 4. Export the OSCAL and verify it
 
 The export lists a boundary's SSP, assessment results, POA&M and the component definitions its
@@ -291,7 +304,7 @@ docker run --rm -p 8080:8080 -v "$PWD/internal/oscal/testdata/nist:/data:ro" spa
 ```
 
 ```text
-horizon mock: 1 SSP, 1 assessment plan, 1 assessment results, 1 POA&M, 1 component definition; 1 boundaries, 1 assessed control-component pairs, 1 other JSON files ignored, 9 problems
+horizon mock: 1 SSP, 1 assessment plan, 1 assessment results, 1 POA&M, 1 component definition, 0 mapping collection; 1 boundaries, 1 assessed control-component pairs, 1 other JSON files ignored, 9 problems
   problem: ifa_assessment-results.json: its assessment plan ifa_assessment-plan.json imports "../../ssp/xml/ifa_ssp.xml", which is not a loaded SSP
   problem: ifa_assessment-results.json: placed in ifa_ssp-example.json by the components its observations name
   ...
@@ -371,7 +384,7 @@ What to expect:
 | A document SPARC refuses to export (`does not conform to the OSCAL schema`) is reported by name and the run exits 1 | `sparcpull` asks only for schema-validated OSCAL. Fix the document in SPARC; it never asks for the unvalidated copy |
 | The first run marks the folder (`.sparcpull`). A later run refuses a folder that holds anything without the mark | A clean run removes documents SPARC no longer lists, so it must never prune a folder you made |
 | A run with any failure writes what succeeded and removes nothing | A partial pull should not delete the last good copy |
-| Mapping collections are written as `mapping-<slug>.json`, and the mock serves the same tree and heat with or without them | SPARC's crosswalks are pulled for the KSI column axis, which does not exist yet (P2). Until it does, the mock keeps them and reads nothing from them |
+| Mapping collections are written as `mapping-<slug>.json`. With SPARC's `FedRAMP 20x KSI to NIST SP 800-53 Rev 5` among them, `axis=ksi` draws; without it, it answers 409. The 800-53 answers are the same either way | The KSI column axis reads that one crosswalk, selected by title (#19, P2-5). Any other mapping collection is kept and read by nothing |
 | Every role grant an SSP gains or loses is printed as its own `grant added` or `grant removed` line, then a total. A party that keeps its role while its `external-ids` change, so that another user now holds it, is `grant repointed` (#156). A grant a component's `responsible-roles` declares (a system's roles, #161) ends `at component <uuid>` (#166). The first pull into a folder reports every grant as added. A content edit prints no grant line | Roles come from `responsible-parties`, so an SSP edit can be a privilege grant (TM-1). The lines keep it from hiding inside `1 transferred` (#155). A grant change is not a failure and does not change the exit code |
 | A copy whose grants cannot be read, already in the folder or just exported, is reported and the run exits 1. The old copy is kept, and nothing is pruned | A grant that cannot be compared must not pass unreported. Remove the copy to start again |
 | With `-ledger <file>`, each document written or removed and each grant change is also recorded in Horizon's ledger, in the same step as the file, and the run ends with `ledger <id> at entry N, head <hash>`. An unchanged document records nothing. A ledger that does not verify, or is not a ledger, stops the run (exit 2) before anything is fetched. A folder copy that differs from the one the ledger last recorded is reported and kept, and the run exits 1 | The ledger is the append-only, hash-chained record P2 replays (P2-3). Grant changes are attributed against what the ledger saw, so a new ledger over an existing folder records every grant as added, although the log prints none. A copy changed outside `sparcpull` cannot be attributed, so restore it or start a new ledger. The head is what an anchor will store (TM-4, `sparc#1435`) |
@@ -461,8 +474,8 @@ it was generated in; served at today, more of it expires every day and the set s
 
 | Behaviour | Why |
 |---|---|
-| `run` prints a table of p50, p95, p99 and max, in four classes: stored and live dates, for the boundary and for the nodes above it | Stored dates (today, +7, +14, +30) come from the cache; live ones (+3, +45, +90) are computed on request. The boundary's heat has a row per component; the organization's rolls up every boundary. Each class is judged on its own, so a fast class cannot hide a slow one |
-| It exits 1 when any class's p95 is 300 ms or more, and 2 when it could not measure | Fewer than `-min` requests in a class (default 1,000), any answer that is not a 200, or a heat whose rows do not match the tree, is a failure, not a pass |
+| `run` prints a table of p50, p95, p99 and max, in eight classes: stored and live dates, for the boundary and for the nodes above it, on the 800-53 axis and the KSI axis | Stored dates (today, +7, +14, +30) come from the cache; live ones (+3, +45, +90) are computed on request. The boundary's heat has a row per component; the organization's rolls up every boundary. The KSI heat files a control under every theme that names it. Each class is judged on its own, so a fast class cannot hide a slow one |
+| It exits 1 when any class's p95 is 300 ms or more, and 2 when it could not measure | Fewer than `-min` requests in a class (default 1,000), any answer that is not a 200, a heat whose rows do not match the tree, or a heat on another axis than the one asked for, is a failure, not a pass |
 | A second table reports the boundary under 8 concurrent clients | Reported, not judged: the criterion names no concurrency |
 | `go run ./cmd/recomputeaudit -url http://127.0.0.1:8080 -today 2026-09-15` passes against the same server | The set measured is one the engine answers correctly, not only quickly. CI runs both as `Performance gate (heat p95)` |
 

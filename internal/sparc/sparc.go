@@ -48,7 +48,7 @@ type Kind string
 // The kinds Horizon reads, in the evidence chain's order. The assessment plan
 // is needed because assessment results reach their SSP through it (import-ap).
 // A mapping is SPARC's crosswalk between two catalogs, which the KSI column
-// axis reads (P2); it is pulled and stored now, and selected by nothing yet.
+// axis reads (#19, P2-5), selecting it by title (internal/view, mapping.go).
 const (
 	SSP     Kind = "ssp"
 	SAP     Kind = "sap"

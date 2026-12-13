@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -35,6 +36,11 @@ func fixtureHandler(t *testing.T) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return handlerOver(v)
+}
+
+// handlerOver answers the read contract over one view.
+func handlerOver(v *view.View) http.Handler {
 	personas := v.Personas()
 	party := func(r *http.Request) string {
 		for _, p := range personas {
@@ -61,13 +67,28 @@ func fixtureHandler(t *testing.T) http.Handler {
 		n := v.Authorizer().Subtree(party(r))
 		send(w, n, n != nil)
 	})
+	axis := func(w http.ResponseWriter, r *http.Request) (view.Axis, bool) {
+		a, err := view.ParseAxis(r.URL.Query().Get("axis"))
+		if err == nil {
+			err = v.AxisAvailable(a)
+		}
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return "", false
+		}
+		return a, true
+	}
 	mux.HandleFunc("GET /v1/nodes/{id}/heat", func(w http.ResponseWriter, r *http.Request) {
-		x, ok := v.Heat(party(r), r.PathValue("id"), at(r))
-		send(w, x, ok)
+		if a, ok := axis(w, r); ok {
+			x, ok := v.Heat(party(r), r.PathValue("id"), at(r), a)
+			send(w, x, ok)
+		}
 	})
 	mux.HandleFunc("GET /v1/nodes/{id}/cell", func(w http.ResponseWriter, r *http.Request) {
-		x, ok := v.Cell(party(r), r.PathValue("id"), r.URL.Query().Get("col"), at(r))
-		send(w, x, ok)
+		if a, ok := axis(w, r); ok {
+			x, ok := v.Cell(party(r), r.PathValue("id"), r.URL.Query().Get("col"), at(r), a)
+			send(w, x, ok)
+		}
 	})
 	mux.HandleFunc("GET /v1/nodes/{id}/next-action", func(w http.ResponseWriter, r *http.Request) {
 		x, ok := v.NextAction(party(r), r.PathValue("id"), at(r))
@@ -137,6 +158,53 @@ func TestADivergentAnswerIsReported(t *testing.T) {
 	}
 	if !recompute || !status {
 		t.Errorf("a wrong next action reported=%v, a failed chain reported=%v: %v", recompute, status, r.Mismatches)
+	}
+}
+
+// A server that places controls through a crosswalk other than the one it
+// exports is caught on the KSI axis (#19, P2-5): its KSI answers do not
+// recompute from the exports, while its 800-53 answers still do.
+func TestAKSIAxisDrawnThroughAnUnexportedCrosswalkIsReported(t *testing.T) {
+	const crosswalk = "oscal/mapping-fedramp-20x-ksi.json"
+	files := map[string][]byte{}
+	root := os.DirFS("../../fixtures")
+	if err := fs.WalkDir(root, "oscal", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		files[p], err = fs.ReadFile(root, p)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Every IAM indicator is moved to SVC: same documents, other placement.
+	files[crosswalk] = bytes.ReplaceAll(files[crosswalk], []byte(`"ksi-iam-`), []byte(`"ksi-svc-`))
+	other, err := view.New(view.LoadFiles(files), view.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	honest, misplaced := fixtureHandler(t), handlerOver(other)
+	lying := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("axis") == "ksi" {
+			misplaced.ServeHTTP(w, r)
+			return
+		}
+		honest.ServeHTTP(w, r)
+	}))
+	defer lying.Close()
+	r, err := Run(context.Background(), Options{Base: lying.URL, Today: fixtureToday, HTTP: lying.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ksi int
+	for _, m := range r.Mismatches {
+		if !strings.Contains(m.Path, "axis=ksi") {
+			t.Errorf("an 800-53 answer disagrees: %s", m)
+		}
+		ksi++
+	}
+	if ksi == 0 {
+		t.Error("KSI answers drawn through another crosswalk were not reported")
 	}
 }
 

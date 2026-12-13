@@ -4,7 +4,8 @@
 //
 // # What is stored, and when it is stale
 //
-// The heat and the next action of every node with boundaries, at today, each
+// The heat on each axis and the next action of every node with boundaries
+// (#19, P2-4 and P2-5), at today, each
 // offset in Options.Offsets, and each decision date its SSPs declare. Each
 // answer is keyed by the digest of the documents it was computed from
 // (view.DependencyDigest): the exports of the boundaries at or beneath the
@@ -39,11 +40,32 @@ import (
 	"github.com/risk-sentinel/sparc-horizon/internal/view"
 )
 
-// The kinds of answer stored.
+// The kinds of answer stored: the heat on each axis, and the next action.
 const (
 	KindHeat       = "heat"
+	KindHeatKSI    = "heat-ksi"
 	KindNextAction = "next-action"
 )
+
+// heatKind is the kind a heat on an axis is stored as.
+func heatKind(axis view.Axis) string {
+	if axis == view.AxisKSI {
+		return KindHeatKSI
+	}
+	return KindHeat
+}
+
+// kinds are the answers stored for every node: the heat on every axis the
+// documents can draw, and the next action.
+func kinds(v *view.View) []string {
+	var out []string
+	for _, axis := range view.Axes {
+		if v.AxisAvailable(axis) == nil {
+			out = append(out, heatKind(axis))
+		}
+	}
+	return append(out, KindNextAction)
+}
 
 // Offsets are the default horizon buckets, in days from today. They are
 // HORIZON_BUCKETS' default in docs/08 and the recompute audit's.
@@ -52,7 +74,7 @@ var Offsets = []int{0, 7, 14, 30}
 // schemaVersion is bumped whenever what is stored changes shape. With the
 // build's version and commit it makes the engine identity, so an answer
 // computed by other code is a miss rather than a stale hit.
-const schemaVersion = "materialise/1"
+const schemaVersion = "materialise/2"
 
 // Options configure a Materialiser.
 type Options struct {
@@ -156,36 +178,56 @@ type Report struct {
 func (m *Materialiser) Warm(ctx context.Context) (Report, error) {
 	v, seq := m.current()
 	var r Report
+	answers := kinds(v)
 	for _, node := range v.MaterialisableNodes() {
-		r.Nodes++
-		deps := v.DependencyDigest(node)
-		computed := false
-		for _, at := range m.buckets(v, node) {
-			for _, kind := range []string{KindHeat, KindNextAction} {
-				r.Answers++
-				k := m.key(node, at, kind, deps)
-				if _, ok, err := m.store.Get(ctx, k); err != nil {
-					return r, err
-				} else if ok {
-					r.Reused++
-					continue
-				}
-				body, err := compute(v, node, at, kind)
-				if err != nil {
-					return r, err
-				}
-				if err := m.store.Put(ctx, k, seq, body); err != nil {
-					return r, err
-				}
-				r.Computed++
-				computed = true
-			}
-		}
-		if computed {
-			r.Recomputed = append(r.Recomputed, node)
+		if err := m.warmNode(ctx, v, seq, node, answers, &r); err != nil {
+			return r, err
 		}
 	}
 	return r, nil
+}
+
+// warmNode stores one node's answers at each of its buckets, counting them
+// into r, and lists the node as recomputed if any answer was computed.
+func (m *Materialiser) warmNode(ctx context.Context, v *view.View, seq int64, node string, answers []string, r *Report) error {
+	r.Nodes++
+	deps := v.DependencyDigest(node)
+	computed := false
+	for _, at := range m.buckets(v, node) {
+		for _, kind := range answers {
+			r.Answers++
+			did, err := m.warmAnswer(ctx, v, seq, m.key(node, at, kind, deps), node, at, kind)
+			if err != nil {
+				return err
+			}
+			if did {
+				r.Computed++
+				computed = true
+			} else {
+				r.Reused++
+			}
+		}
+	}
+	if computed {
+		r.Recomputed = append(r.Recomputed, node)
+	}
+	return nil
+}
+
+// warmAnswer stores one answer under k unless it is already stored. It
+// reports whether the answer was computed.
+func (m *Materialiser) warmAnswer(ctx context.Context, v *view.View, seq int64, k Key, node string, at time.Time, kind string) (bool, error) {
+	if _, ok, err := m.store.Get(ctx, k); err != nil || ok {
+		return false, err
+	}
+	body, err := compute(v, node, at, kind)
+	if err != nil {
+		return false, err
+	}
+	if err := m.store.Put(ctx, k, seq, body); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // Rebuild throws every stored answer away and computes them all again.
@@ -208,7 +250,9 @@ func compute(v *view.View, node string, at time.Time, kind string) ([]byte, erro
 	)
 	switch kind {
 	case KindHeat:
-		a, ok = v.HeatOf(node, at)
+		a, ok = v.HeatOf(node, at, view.AxisNIST)
+	case KindHeatKSI:
+		a, ok = v.HeatOf(node, at, view.AxisKSI)
 	case KindNextAction:
 		a, ok = v.NextActionOf(node, at)
 	default:
@@ -254,17 +298,23 @@ func stored[T any](m *Materialiser, v *view.View, seq int64, node string, at tim
 
 // Heat answers from storage at a bucket, and live otherwise. The caller is
 // checked first, every time: a stored answer carries no permission.
-func (m *Materialiser) Heat(party, id string, at time.Time) (view.Heat, bool) {
+func (m *Materialiser) Heat(party, id string, at time.Time, axis view.Axis) (view.Heat, bool) {
 	v, seq := m.current()
-	if !v.Visible(party, id) {
+	if !v.Visible(party, id) || v.AxisAvailable(axis) != nil {
 		return view.Heat{}, false
 	}
 	if m.isBucket(v, id, at) {
-		if h, ok := stored[view.Heat](m, v, seq, id, at, KindHeat); ok {
+		if h, ok := stored[view.Heat](m, v, seq, id, at, heatKind(axis)); ok {
 			return h, true
 		}
 	}
-	return v.Heat(party, id, at)
+	return v.Heat(party, id, at, axis)
+}
+
+// AxisAvailable is the current documents'.
+func (m *Materialiser) AxisAvailable(axis view.Axis) error {
+	v, _ := m.current()
+	return v.AxisAvailable(axis)
 }
 
 // NextAction: see Heat.
@@ -288,9 +338,9 @@ func (m *Materialiser) Subtree(party string) *tree.Node {
 }
 
 // Cell is live.
-func (m *Materialiser) Cell(party, id, col string, at time.Time) (view.CellDetail, bool) {
+func (m *Materialiser) Cell(party, id, col string, at time.Time, axis view.Axis) (view.CellDetail, bool) {
 	v, _ := m.current()
-	return v.Cell(party, id, col, at)
+	return v.Cell(party, id, col, at, axis)
 }
 
 // Chain is live.

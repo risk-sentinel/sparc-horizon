@@ -21,9 +21,31 @@
 set -euo pipefail
 
 RELEASE_KEYS_COMMIT=55afc97b126f104b8d265b4501f0b945230a33f0  # nodejs/release-keys, 2026-12-09
-dockerfile="${1:-$(cd "$(dirname "$0")/../.." && pwd)/Dockerfile}"
 
 fail() { echo "::error::$*" >&2; exit 1; }
+
+# signed_by <issuer> <gpg --status-fd output>: succeeds only when the status
+# says the signature is good, by a key neither revoked nor expired, and made by
+# <issuer>'s primary key. VALIDSIG alone is not enough: gpg emits it beside
+# REVKEYSIG and EXPKEYSIG too, for a signature that checks out mathematically.
+signed_by() {
+  local issuer="$1" status="$2" primary
+  if grep -qE '^\[GNUPG:\] (BADSIG|ERRSIG|EXPSIG|EXPKEYSIG|REVKEYSIG|KEYREVOKED|KEYEXPIRED)( |$)' <<<"${status}"; then
+    return 1
+  fi
+  [[ "$(grep -c '^\[GNUPG:\] GOODSIG ' <<<"${status}")" -eq 1 ]] || return 1
+  [[ "$(grep -c '^\[GNUPG:\] VALIDSIG ' <<<"${status}")" -eq 1 ]] || return 1
+  # VALIDSIG's last field is the primary key's fingerprint.
+  primary="$(awk '$2 == "VALIDSIG" { print $NF }' <<<"${status}")"
+  [[ "${primary}" == "${issuer}" ]]
+}
+
+# Sourced by verify-release_test.sh for signed_by alone.
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
+  return 0
+fi
+
+dockerfile="${1:-$(cd "$(dirname "$0")/../.." && pwd)/Dockerfile}"
 fetch() { curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL -o "$2" "$1"; }
 
 version="$(sed -n 's/^ARG NODE_VERSION=\(.*\)$/\1/p' "${dockerfile}")"
@@ -58,9 +80,7 @@ fetch "${keys}/keys/${issuer}.asc" "${work}/signer.asc"
 gpg --batch --quiet --import "${work}/signer.asc" 2>/dev/null
 
 status="$(gpg --batch --status-fd 1 --verify "${work}/SHASUMS256.txt.sig" "${work}/SHASUMS256.txt" 2>/dev/null || true)"
-# VALIDSIG's last field is the primary key's fingerprint.
-primary="$(awk '$2 == "VALIDSIG" { print $NF }' <<<"${status}")"
-[[ "${primary}" == "${issuer}" ]] \
+signed_by "${issuer}" "${status}" \
   || fail "SHASUMS256.txt for v${version} has no valid signature from ${issuer}."
 
 for pair in "${sha_x64}:x64" "${sha_arm64}:arm64"; do

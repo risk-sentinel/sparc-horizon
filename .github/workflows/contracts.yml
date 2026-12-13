@@ -488,6 +488,13 @@ jobs:
           # requires both checksums in it (SI-7, threat model 2026-12-13).
           tests/node/verify-release.sh
 
+      - name: The signature verdict refuses revoked and expired keys
+        run: |
+          set -euo pipefail
+          # Real gpg output from throwaway keys: good, wrong signer, bad
+          # signature, revoked key, expired key.
+          tests/node/verify-release_test.sh
+
       - name: Canary — a checksum Node did not sign must fail
         run: |
           set -euo pipefail
@@ -499,8 +506,15 @@ jobs:
             echo "::error::The canary could not plant a checksum; the Dockerfile's x64 line changed shape."
             exit 1
           fi
-          if tests/node/verify-release.sh "${planted}"; then
+          # Refused for the right reason, not merely refused: a network failure
+          # also exits non-zero, and would otherwise pass this canary.
+          if out="$(tests/node/verify-release.sh "${planted}" 2>&1)"; then
             echo "::error::verify-release.sh accepted a checksum Node did not sign."
+            exit 1
+          fi
+          echo "${out}"
+          if ! grep -q "x64 checksum .* is not the signed checksum of node-v.*-linux-x64.tar.gz" <<<"${out}"; then
+            echo "::error::verify-release.sh failed, but not by refusing the planted checksum."
             exit 1
           fi
           echo "PASS — the planted checksum was refused."

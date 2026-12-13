@@ -46,7 +46,7 @@ that updates out of band goes stale unnoticed, which is the failure this file ex
 
 ## 2026-12-13 — #203 (Node 26, card p2i) — `feature/203_node_26`
 
-**In flight:** the branch until the PR opens; card p2i holds the plan and the measurements. The PR closes #203 and supersedes Dependabot #198, whose `@types/node` 26.6.12 change it carries line for line.
+**Merged** as #205 on 2026-12-13; card p2i holds the plan and the measurements. It closed #203 and supersedes Dependabot #198, whose `@types/node` 26.6.12 change it carries line for line.
 
 **Chosen here (owner, 2026-12-13):** UBI's newest `nodejs-26-minimal` (built 2026-12-10) ships Node 26.13.1; the runner ships 26.15.0. Rather than let the image build on a Node CI never ran, the web stage installs the nodejs.org tarball on the pinned UBI builder, sha256-pinned per architecture, and a `contracts.yml` step holds `ARG NODE_VERSION` to `web/.node-version`.
 
@@ -56,7 +56,7 @@ that updates out of band goes stale unnoticed, which is the failure this file ex
 
 ## 2026-12-13 — #203 (Go 1.27.5, card 57i) — `feature/203_go_1275`
 
-**In flight:** the branch until the PR opens; card 57i holds the plan and the measurements. **After the merge:** merge `main` into #202 and the Dependabot PRs (#196, #197, #199), whose `govulncheck (module)` is red until then.
+**Merged** as #204 on 2026-12-13; card 57i holds the plan and the measurements. `main` was then merged into #202 and the Dependabot PRs, which went green.
 
 **Chosen here (owner, 2026-12-13):** sparc-ci-runner v0.13.0 moves Node 24.22.3 to 26.15.0 as well as Go 1.27.4 to 1.27.5. Only the workflows that use the runner for Go move here (`ci`, `govulncheck`, both Sonar workflows, `container`). `web.yml` and `contracts.yml` stay on v0.12.0 until the Node 26 card (p2i) moves them with `web/.node-version`, since their Node agreement steps would fail on 26. The ported `sca-scan.yml` follows upstream. So #203 stays open after this PR.
 

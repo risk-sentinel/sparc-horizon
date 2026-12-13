@@ -4,9 +4,10 @@
 
 ```dockerfile
 FROM registry.access.redhat.com/ubi10/ubi AS web
-# Node from the nodejs.org release tarball, sha256-pinned (see below)
-RUN curl -fsSLO https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.gz \
-    && sha256sum -c node.sha256 && tar -xzf node-v*.tar.gz -C /opt/node --strip-components=1
+# Node from the nodejs.org release tarball; NODE_SHA256 is pinned per architecture (see below)
+RUN curl -fsSL -o node.tar.gz https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.gz \
+    && printf '%s  node.tar.gz\n' "${NODE_SHA256}" > node.sha256 && sha256sum -c node.sha256 \
+    && tar -xzf node.tar.gz -C /opt/node --strip-components=1
 WORKDIR /opt/app-root/src
 COPY web/ .
 RUN npm ci --ignore-scripts && npm run build

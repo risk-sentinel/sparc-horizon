@@ -74,13 +74,14 @@ func TestAFolderIsRecordedOnceAndThenUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 7 SSPs, 7 plans, 7 results, 7 POA&Ms and the component definition;
-	// catalogs, profiles and the API goldens are not what the engine reads.
-	if r.Read != 29 || r.Recorded != 29 || r.Grants == 0 || r.Skipped == 0 {
+	// 7 SSPs, 7 plans, 7 results, 7 POA&Ms, the component definition and the
+	// KSI crosswalk; catalogs, profiles and the API goldens are not what the
+	// engine reads.
+	if r.Read != 30 || r.Recorded != 30 || r.Grants == 0 || r.Skipped == 0 {
 		t.Fatalf("first ingest: %+v", r)
 	}
 	again, err := Folder(ctx, w, dir, io.Discard)
-	if err != nil || again.Recorded != 0 || again.Unchanged != 29 || again.Grants != 0 {
+	if err != nil || again.Recorded != 0 || again.Unchanged != 30 || again.Grants != 0 {
 		t.Fatalf("second ingest: %+v %v", again, err)
 	}
 	if err := w.Reader().Verify(ctx); err != nil {

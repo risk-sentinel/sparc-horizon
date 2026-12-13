@@ -1,0 +1,32 @@
+{
+  "node": "a8a226ff-c477-5c42-abdb-a46e356db5d8",
+  "col": "IAM",
+  "horizon": "2026-10-15",
+  "controls": [
+    {
+      "controlId": "ia-2",
+      "component": "fe8bc53a-0299-5889-bb2a-9bba0489c833",
+      "state": "degraded",
+      "reason": "Evidence expires 2026-09-28, before the 2026-10-15 horizon.",
+      "expires": "2026-09-28",
+      "blocksAto": false,
+      "chain": "e788fca4-e10c-5ce9-8d3a-de75bf39cbc1",
+      "via": [
+        "ksi-iam-apm",
+        "ksi-iam-elp"
+      ]
+    },
+    {
+      "controlId": "ia-5",
+      "component": "1e0d3586-ddd0-59bd-97f9-19eaad9c6aea",
+      "state": "degraded",
+      "reason": "Inherited, and the provider's ia-5 is down at the 2026-10-15 horizon.",
+      "expires": "2027-07-22",
+      "blocksAto": false,
+      "chain": "c1b006fa-40f2-5b86-86c5-9017c95069c0",
+      "via": [
+        "ksi-iam-apm"
+      ]
+    }
+  ]
+}

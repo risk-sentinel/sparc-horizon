@@ -97,21 +97,23 @@ func TestStoredEqualsLive(t *testing.T) {
 				for _, node := range v.MaterialisableNodes() {
 					for _, at := range m.Buckets(node) {
 						for _, party := range everyone(v) {
-							gh, gok := m.Heat(party, node, at)
-							wh, wok := v.Heat(party, node, at)
-							gn, gnok := m.NextAction(party, node, at)
-							wn, wnok := v.NextAction(party, node, at)
-							if gok != wok || gnok != wnok {
-								t.Fatalf("pass %d %s %s: visible %v/%v, live %v/%v", pass, node, at.Format(view.DateLayout), gok, gnok, wok, wnok)
+							for _, axis := range view.Axes {
+								gh, gok := m.Heat(party, node, at, axis)
+								wh, wok := v.Heat(party, node, at, axis)
+								gn, gnok := m.NextAction(party, node, at)
+								wn, wnok := v.NextAction(party, node, at)
+								if gok != wok || gnok != wnok {
+									t.Fatalf("pass %d %s %s %s: visible %v/%v, live %v/%v", pass, node, at.Format(view.DateLayout), axis, gok, gnok, wok, wnok)
+								}
+								if !wok {
+									refused++
+									continue
+								}
+								if encode(t, gh) != encode(t, wh) || encode(t, gn) != encode(t, wn) {
+									t.Fatalf("pass %d %s %s %s: stored answer differs from live", pass, node, at.Format(view.DateLayout), axis)
+								}
+								compared++
 							}
-							if !wok {
-								refused++
-								continue
-							}
-							if encode(t, gh) != encode(t, wh) || encode(t, gn) != encode(t, wn) {
-								t.Fatalf("pass %d %s %s: stored answer differs from live", pass, node, at.Format(view.DateLayout))
-							}
-							compared++
 						}
 					}
 				}
@@ -142,8 +144,8 @@ func TestADateOffTheBucketsIsLive(t *testing.T) {
 	if party == "" {
 		t.Fatal("premise: no persona sees the first node")
 	}
-	got, ok := m.Heat(party, node, off)
-	want, _ := v.Heat(party, node, off)
+	got, ok := m.Heat(party, node, off, view.AxisNIST)
+	want, _ := v.Heat(party, node, off, view.AxisNIST)
 	if !ok || encode(t, got) != encode(t, want) {
 		t.Fatal("an off-bucket date did not answer as live")
 	}
@@ -280,12 +282,12 @@ func TestAnEditIsServedAfterSetView(t *testing.T) {
 	for _, node := range nv.MaterialisableNodes() {
 		for _, at := range m.Buckets(node) {
 			for _, party := range everyone(nv) {
-				got, ok := m.Heat(party, node, at)
-				want, wok := nv.Heat(party, node, at)
+				got, ok := m.Heat(party, node, at, view.AxisNIST)
+				want, wok := nv.Heat(party, node, at, view.AxisNIST)
 				if ok != wok || (ok && encode(t, got) != encode(t, want)) {
 					t.Fatalf("%s %s: served a stale answer after the edit", node, at.Format(view.DateLayout))
 				}
-				if old, _ := v.Heat(party, node, at); ok && encode(t, old) != encode(t, got) {
+				if old, _ := v.Heat(party, node, at, view.AxisNIST); ok && encode(t, old) != encode(t, got) {
 					changed++
 				}
 			}
@@ -391,8 +393,8 @@ func TestAFailingStoreFallsBackToLive(t *testing.T) {
 		Log: func(string, ...any) { logged++ }})
 	for _, p := range v.Personas() {
 		for _, node := range v.MaterialisableNodes() {
-			got, ok := m.Heat(p.PartyUUID, node, fixtureToday)
-			want, wok := v.Heat(p.PartyUUID, node, fixtureToday)
+			got, ok := m.Heat(p.PartyUUID, node, fixtureToday, view.AxisNIST)
+			want, wok := v.Heat(p.PartyUUID, node, fixtureToday, view.AxisNIST)
 			if ok != wok || encode(t, got) != encode(t, want) {
 				t.Fatalf("%s: a failing store changed the answer", node)
 			}
@@ -423,8 +425,8 @@ func TestTheRestIsTheViewsAnswer(t *testing.T) {
 			t.Fatal("tree differs")
 		}
 		for _, node := range v.MaterialisableNodes() {
-			gc, gok := m.Cell(p, node, "AC", fixtureToday)
-			wc, wok := v.Cell(p, node, "AC", fixtureToday)
+			gc, gok := m.Cell(p, node, "AC", fixtureToday, view.AxisNIST)
+			wc, wok := v.Cell(p, node, "AC", fixtureToday, view.AxisNIST)
 			if gok != wok || encode(t, gc) != encode(t, wc) {
 				t.Fatal("cell differs")
 			}
@@ -479,5 +481,75 @@ func TestTheSQLiteCacheClearsAndReopens(t *testing.T) {
 	}
 	if _, err := OpenSQLite(ctx, ""); err == nil {
 		t.Error("an empty path was accepted")
+	}
+}
+
+// The KSI crosswalk is an input to every node's answers (#19, P2-5): a
+// changed crosswalk is a miss for every node on both axes, and the KSI heat
+// served afterwards is the new one. Nothing about it is cached by node.
+func TestAChangedCrosswalkInvalidatesEveryNode(t *testing.T) {
+	const crosswalk = "oscal/mapping-fedramp-20x-ksi.json"
+	base := fixtures(t)
+	v := viewOf(t, base)
+	m := newMat(v, NewMemory())
+	first, err := m.Warm(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := len(v.MaterialisableNodes()); first.Nodes != want || first.Answers == 0 {
+		t.Fatalf("premise: warmed %+v", first)
+	}
+
+	// Drop the Identity and Access Management theme's indicators.
+	var doc map[string]any
+	if err := json.Unmarshal(base[crosswalk].Data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	set := doc["mapping-collection"].(map[string]any)["mappings"].([]any)[0].(map[string]any)
+	var kept []any
+	for _, mp := range set["maps"].([]any) {
+		src := mp.(map[string]any)["sources"].([]any)[0].(map[string]any)["id-ref"].(string)
+		if !bytes.HasPrefix([]byte(src), []byte("ksi-iam-")) {
+			kept = append(kept, mp)
+		}
+	}
+	if len(kept) == len(set["maps"].([]any)) {
+		t.Fatal("premise: the crosswalk has no IAM indicators to drop")
+	}
+	set["maps"] = kept
+	b, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := fstest.MapFS{}
+	for p, f := range base {
+		edited[p] = f
+	}
+	edited[crosswalk] = &fstest.MapFile{Data: b}
+	nv := viewOf(t, edited)
+	m.SetView(nv, 1)
+
+	again, err := m.Warm(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Reused != 0 || again.Computed != again.Answers || len(again.Recomputed) != again.Nodes {
+		t.Errorf("a changed crosswalk reused stored answers: %+v", again)
+	}
+	changed := 0
+	for _, node := range nv.MaterialisableNodes() {
+		for _, party := range everyone(nv) {
+			got, ok := m.Heat(party, node, fixtureToday, view.AxisKSI)
+			want, _ := nv.Heat(party, node, fixtureToday, view.AxisKSI)
+			if ok && encode(t, got) != encode(t, want) {
+				t.Fatalf("%s: served the old crosswalk's heat", node)
+			}
+			if old, _ := v.Heat(party, node, fixtureToday, view.AxisKSI); ok && encode(t, old) != encode(t, got) {
+				changed++
+			}
+		}
+	}
+	if changed == 0 {
+		t.Fatal("premise: dropping a theme changed no KSI heat")
 	}
 }

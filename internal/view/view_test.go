@@ -189,7 +189,7 @@ func TestRefusals(t *testing.T) {
 			break
 		}
 	}
-	if _, ok := v.Heat(so.PartyUUID, other.NodeUUID, fixtureHorizon); ok {
+	if _, ok := v.Heat(so.PartyUUID, other.NodeUUID, fixtureHorizon, AxisNIST); ok {
 		t.Error("heat on another boundary")
 	}
 	if _, ok := v.Export(so.PartyUUID, other.NodeUUID); ok {
@@ -198,7 +198,7 @@ func TestRefusals(t *testing.T) {
 	if _, ok := v.NextAction(so.PartyUUID, "00000000-0000-5000-8000-000000000000", fixtureHorizon); ok {
 		t.Error("next action on an absent node")
 	}
-	if _, ok := v.Cell(so.PartyUUID, so.NodeUUID, "ZZ", fixtureHorizon); ok {
+	if _, ok := v.Cell(so.PartyUUID, so.NodeUUID, "ZZ", fixtureHorizon, AxisNIST); ok {
 		t.Error("cell for a column that is not drawn")
 	}
 }
@@ -219,7 +219,7 @@ func TestColumnRollsEveryRow(t *testing.T) {
 	} {
 		data := make([]rowData, 0, len(rows))
 		for _, as := range rows {
-			data = append(data, rowData{byFamily: map[string][]assessment{"SI": as}, weight: 1})
+			data = append(data, rowData{byColumn: map[string][]assessment{"SI": as}, weight: 1})
 		}
 		cols, _ := orderColumns(columnAggs(data, fixtureHorizon))
 		if len(cols) != 1 {

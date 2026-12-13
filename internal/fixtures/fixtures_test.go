@@ -134,7 +134,9 @@ func TestGeneratedDocumentsAreValidOSCAL(t *testing.T) {
 		validated++
 	}
 	// A loop that validated nothing reports no failures.
-	if want := 4 + 4*len(Boundaries); validated != want { // SSP, AP, AR, POA&M each
+	// Two catalogs, the profile, the component definition and the KSI
+	// crosswalk, then each boundary's SSP, AP, AR and POA&M.
+	if want := 5 + 4*len(Boundaries); validated != want {
 		t.Errorf("validated %d documents, want %d", validated, want)
 	}
 }

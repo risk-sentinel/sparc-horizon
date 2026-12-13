@@ -131,12 +131,12 @@ func (v *View) Visible(party, node string) bool { return v.visible(party, node) 
 // node and checks the caller when it serves one; nothing that answers a
 // request may call them. api.Source does not include them, so a handler
 // cannot.
-func (v *View) HeatOf(node string, at time.Time) (Heat, bool) {
+func (v *View) HeatOf(node string, at time.Time, axis Axis) (Heat, bool) {
 	n, bs, ok := v.unchecked(node)
-	if !ok {
+	if !ok || v.AxisAvailable(axis) != nil {
 		return Heat{}, false
 	}
-	return v.heatOf(n, bs, node, at), true
+	return v.heatOf(n, bs, node, at, axis), true
 }
 
 // NextActionOf: see HeatOf.

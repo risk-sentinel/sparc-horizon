@@ -118,7 +118,7 @@ func TestScaleBoundaryExercisesTheEngine(t *testing.T) {
 	states := map[string]int{}
 	inherited, blockers, worsening := 0, 0, 0
 	for _, d := range []int{0, 14, 30, 90} {
-		h, ok := v.HeatOf(node, BaseDate.AddDate(0, 0, d))
+		h, ok := v.HeatOf(node, BaseDate.AddDate(0, 0, d), view.AxisNIST)
 		if !ok {
 			t.Fatalf("no heat for the scale boundary at +%d", d)
 		}
@@ -177,12 +177,12 @@ func downCauses(t *testing.T, v *view.View, party, node string) (expired, milest
 	t.Helper()
 	for _, d := range []int{0, 14, 30, 90} {
 		at := BaseDate.AddDate(0, 0, d)
-		h, ok := v.Heat(party, node, at)
+		h, ok := v.Heat(party, node, at, view.AxisNIST)
 		if !ok {
 			t.Fatalf("no heat for %s at +%d", node, d)
 		}
 		for _, col := range h.Columns {
-			cell, ok := v.Cell(party, node, col, at)
+			cell, ok := v.Cell(party, node, col, at, view.AxisNIST)
 			if !ok {
 				continue
 			}

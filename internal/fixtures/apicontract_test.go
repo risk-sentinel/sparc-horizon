@@ -36,6 +36,8 @@ var goldenSchema = []struct {
 	{"next-action.json", "NextAction"},
 	{"/heat/", "Heat"},
 	{"/cell/", "CellDetail"},
+	{"/heat-ksi/", "Heat"},
+	{"/cell-ksi/", "CellDetail"},
 	{"api/chain/", "Chain"},
 }
 

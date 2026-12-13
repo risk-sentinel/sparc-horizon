@@ -180,35 +180,54 @@ func (m *Materialiser) Warm(ctx context.Context) (Report, error) {
 	var r Report
 	answers := kinds(v)
 	for _, node := range v.MaterialisableNodes() {
-		r.Nodes++
-		deps := v.DependencyDigest(node)
-		computed := false
-		for _, at := range m.buckets(v, node) {
-			for _, kind := range answers {
-				r.Answers++
-				k := m.key(node, at, kind, deps)
-				if _, ok, err := m.store.Get(ctx, k); err != nil {
-					return r, err
-				} else if ok {
-					r.Reused++
-					continue
-				}
-				body, err := compute(v, node, at, kind)
-				if err != nil {
-					return r, err
-				}
-				if err := m.store.Put(ctx, k, seq, body); err != nil {
-					return r, err
-				}
-				r.Computed++
-				computed = true
-			}
-		}
-		if computed {
-			r.Recomputed = append(r.Recomputed, node)
+		if err := m.warmNode(ctx, v, seq, node, answers, &r); err != nil {
+			return r, err
 		}
 	}
 	return r, nil
+}
+
+// warmNode stores one node's answers at each of its buckets, counting them
+// into r, and lists the node as recomputed if any answer was computed.
+func (m *Materialiser) warmNode(ctx context.Context, v *view.View, seq int64, node string, answers []string, r *Report) error {
+	r.Nodes++
+	deps := v.DependencyDigest(node)
+	computed := false
+	for _, at := range m.buckets(v, node) {
+		for _, kind := range answers {
+			r.Answers++
+			did, err := m.warmAnswer(ctx, v, seq, m.key(node, at, kind, deps), node, at, kind)
+			if err != nil {
+				return err
+			}
+			if did {
+				r.Computed++
+				computed = true
+			} else {
+				r.Reused++
+			}
+		}
+	}
+	if computed {
+		r.Recomputed = append(r.Recomputed, node)
+	}
+	return nil
+}
+
+// warmAnswer stores one answer under k unless it is already stored. It
+// reports whether the answer was computed.
+func (m *Materialiser) warmAnswer(ctx context.Context, v *view.View, seq int64, k Key, node string, at time.Time, kind string) (bool, error) {
+	if _, ok, err := m.store.Get(ctx, k); err != nil || ok {
+		return false, err
+	}
+	body, err := compute(v, node, at, kind)
+	if err != nil {
+		return false, err
+	}
+	if err := m.store.Put(ctx, k, seq, body); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // Rebuild throws every stored answer away and computes them all again.

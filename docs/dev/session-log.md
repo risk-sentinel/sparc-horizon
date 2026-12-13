@@ -4,7 +4,7 @@ Continuity record for work in progress. Companion to the beads board, which hold
 to [`security_baseline.md`](security_baseline.md), which holds the baseline and
 sequencing, and to [`issue_rules.md`](issue_rules.md), which holds the workflow.
 
-**Last updated:** 2026-12-09 (#19, P2-6). (**File created** 2026-09-20 under #33. Restores were costing a
+**Last updated:** 2026-12-13 (#203, Go 1.27.5). (**File created** 2026-09-20 under #33. Restores were costing a
 reconstruction — six queries to re-derive branch state, merge status, phase position, and
 upstream blockers — and the part that no query answers is work that stopped half-done before
 it reached a commit.)
@@ -41,6 +41,14 @@ enough to read in full is the only property that makes it useful.
 
 Updated in the same PR as the work it describes — `issue_rules.md` step 8. A continuity record
 that updates out of band goes stale unnoticed, which is the failure this file exists to prevent.
+
+---
+
+## 2026-12-13 — #203 (Go 1.27.5, card 57i) — `feature/203_go_1275`
+
+**In flight:** the branch until the PR opens; card 57i holds the plan and the measurements. **After the merge:** merge `main` into #202 and the Dependabot PRs (#196, #197, #199), whose `govulncheck (module)` is red until then.
+
+**Chosen here (owner, 2026-12-13):** sparc-ci-runner v0.13.0 moves Node 24.22.3 to 26.15.0 as well as Go 1.27.4 to 1.27.5. Only the workflows that use the runner for Go move here (`ci`, `govulncheck`, both Sonar workflows, `container`). `web.yml` and `contracts.yml` stay on v0.12.0 until the Node 26 card (p2i) moves them with `web/.node-version`, since their Node agreement steps would fail on 26. The ported `sca-scan.yml` follows upstream. So #203 stays open after this PR.
 
 ---
 

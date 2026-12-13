@@ -58,8 +58,11 @@ var (
 // handler cannot tell which.
 type Source interface {
 	Subtree(party string) *tree.Node
-	Heat(party, id string, at time.Time) (view.Heat, bool)
-	Cell(party, id, col string, at time.Time) (view.CellDetail, bool)
+	// AxisAvailable says why an axis cannot be drawn over the documents, or
+	// nil. It does not depend on the caller.
+	AxisAvailable(axis view.Axis) error
+	Heat(party, id string, at time.Time, axis view.Axis) (view.Heat, bool)
+	Cell(party, id, col string, at time.Time, axis view.Axis) (view.CellDetail, bool)
 	NextAction(party, id string, at time.Time) (view.NextAction, bool)
 	Chain(party, requirement string) (view.Chain, bool)
 	Export(party, ref string) (view.Export, bool)
@@ -226,6 +229,23 @@ func (s *Server) request(w http.ResponseWriter, r *http.Request) (view.Persona, 
 	return p, r.PathValue("id"), at, true
 }
 
+// axisOf reads the request's axis: 400 for one the contract does not name,
+// 409 for one these documents cannot draw (the KSI axis with no crosswalk, or
+// two). Neither depends on the node, so neither tells a caller anything the
+// 404 rule hides.
+func (s *Server) axisOf(w http.ResponseWriter, r *http.Request) (view.Axis, bool) {
+	axis, err := view.ParseAxis(r.URL.Query().Get("axis"))
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "bad_axis", err.Error())
+		return "", false
+	}
+	if err := s.Source.AxisAvailable(axis); err != nil {
+		WriteError(w, http.StatusConflict, "axis_unavailable", err.Error()+".")
+		return "", false
+	}
+	return axis, true
+}
+
 func send(w http.ResponseWriter, v any, ok bool) {
 	if !ok {
 		notFound(w)
@@ -258,10 +278,16 @@ func (s *Server) tree(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) heat(w http.ResponseWriter, r *http.Request) {
-	if p, id, at, ok := s.request(w, r); ok {
-		h, found := s.Source.Heat(p.PartyUUID, id, at)
-		send(w, h, found)
+	p, id, at, ok := s.request(w, r)
+	if !ok {
+		return
 	}
+	axis, ok := s.axisOf(w, r)
+	if !ok {
+		return
+	}
+	h, found := s.Source.Heat(p.PartyUUID, id, at, axis)
+	send(w, h, found)
 }
 
 func (s *Server) cell(w http.ResponseWriter, r *http.Request) {
@@ -274,7 +300,11 @@ func (s *Server) cell(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusBadRequest, "bad_column", "col must be a column from the heat response.")
 		return
 	}
-	c, found := s.Source.Cell(p.PartyUUID, id, strings.ToUpper(col), at)
+	axis, ok := s.axisOf(w, r)
+	if !ok {
+		return
+	}
+	c, found := s.Source.Cell(p.PartyUUID, id, strings.ToUpper(col), at, axis)
 	send(w, c, found)
 }
 

@@ -501,7 +501,7 @@
               {
                 "uuid": "d800897f-479e-5d78-b1e2-bf97400986f6",
                 "control-id": "sc-13",
-                "description": "The service binary and the operator CLIs (sparcpull, treereport) are built with Go's native FIPS 140-3 module, GOFIPS140=v1.0.0, which Go 1.27.4 resolves to v1.0.0-c2097c7c, and run in FIPS mode by default (fips140=on). The Dockerfile's ARG is the single pin for the image and every CLI binary. CI fails a release, and every pull request's image, unless the running binary reports the pinned module with FIPS mode enabled, and fails any release binary whose build metadata lacks it. fips140=only is not used: UUIDv5 (RFC 9562) is defined over SHA-1, which Horizon's deterministic identifiers use to derive names, not to protect data.",
+                "description": "The service binary and the operator CLIs (sparcpull, treereport) are built with Go's native FIPS 140-3 module, GOFIPS140=v1.0.0, which Go 1.27.5 resolves to v1.0.0-c2097c7c, and run in FIPS mode by default (fips140=on). The Dockerfile's ARG is the single pin for the image and every CLI binary. CI fails a release, and every pull request's image, unless the running binary reports the pinned module with FIPS mode enabled, and fails any release binary whose build metadata lacks it. fips140=only is not used: UUIDv5 (RFC 9562) is defined over SHA-1, which Horizon's deterministic identifiers use to derive names, not to protect data.",
                 "props": [
                   {
                     "name": "implementation-status",

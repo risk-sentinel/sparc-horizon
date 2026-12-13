@@ -1,0 +1,116 @@
+{
+  "node": "a8a226ff-c477-5c42-abdb-a46e356db5d8",
+  "horizon": "2026-10-15",
+  "axis": "ksi",
+  "mapping": {
+    "uuid": "48117f19-d561-569d-b540-5eca445a9c28",
+    "title": "FedRAMP 20x KSI to NIST SP 800-53 Rev 5",
+    "version": "2026.11.02.01"
+  },
+  "offAxis": 4,
+  "columns": [
+    "RPL",
+    "SVC",
+    "MLA",
+    "CNA",
+    "IAM"
+  ],
+  "collapsed": [],
+  "rows": [
+    {
+      "id": "fe8bc53a-0299-5889-bb2a-9bba0489c833",
+      "name": "Grants Application",
+      "cells": [
+        {
+          "col": "SVC",
+          "state": "blocks",
+          "blockers": 1,
+          "worsening": false,
+          "inherited": false
+        },
+        {
+          "col": "MLA",
+          "state": "blocks",
+          "blockers": 1,
+          "worsening": false,
+          "inherited": false
+        },
+        {
+          "col": "IAM",
+          "state": "degraded",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": true
+        }
+      ]
+    },
+    {
+      "id": "1e0d3586-ddd0-59bd-97f9-19eaad9c6aea",
+      "name": "Grants Database",
+      "cells": [
+        {
+          "col": "RPL",
+          "state": "blocks",
+          "blockers": 1,
+          "worsening": false,
+          "inherited": false
+        },
+        {
+          "col": "SVC",
+          "state": "nominal",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": false
+        },
+        {
+          "col": "MLA",
+          "state": "nominal",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": false
+        },
+        {
+          "col": "IAM",
+          "state": "degraded",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": true
+        }
+      ]
+    },
+    {
+      "id": "5c5fbbf2-e794-5470-89ba-d59e04b2b856",
+      "name": "Grants ETL",
+      "cells": [
+        {
+          "col": "RPL",
+          "state": "nominal",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": false
+        },
+        {
+          "col": "SVC",
+          "state": "degraded",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": false
+        },
+        {
+          "col": "MLA",
+          "state": "nominal",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": false
+        },
+        {
+          "col": "CNA",
+          "state": "degraded",
+          "blockers": 0,
+          "worsening": false,
+          "inherited": false
+        }
+      ]
+    }
+  ]
+}

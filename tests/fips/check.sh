@@ -25,7 +25,7 @@ pin() {
 }
 
 # A module "matches" the pin when it is the pin itself or the pin's resolved
-# snapshot: Go 1.27.4 builds GOFIPS140=v1.0.0 as v1.0.0-c2097c7c.
+# snapshot: Go 1.27.5 builds GOFIPS140=v1.0.0 as v1.0.0-c2097c7c.
 matches() {
   [[ "$1" == "$2" || "$1" == "$2"-* ]]
 }

@@ -35,7 +35,7 @@ jobs:
     name: Go build, vet, lint, test
     runs-on: ubuntu-latest
     # The toolchain is the org's CI image, pinned by digest (#170):
-    # sparc-ci-runner v0.12.0 ships Go 1.27.4 with gcc and cgo (so -race
+    # sparc-ci-runner v0.13.0 ships Go 1.27.5 with gcc and cgo (so -race
     # works) and golangci-lint. The repository's pins stay the version of
     # record and the steps below assert the image agrees with them, so a
     # runner bump that moves a tool fails here rather than quietly changing
@@ -45,7 +45,7 @@ jobs:
     # patch pins its known defects; what bounds that is govulncheck.yml,
     # which fails on a vulnerable standard library, and adopting a new runner
     # promptly. Pulled anonymously; see contracts.yml's openapi job (#147).
-    container: risksentinel/sparc-ci-runner@sha256:696b62cd851554b91d4ffd592f14add83f4346a2d053574cbc0a8ec955f33935  # v0.12.0
+    container: risksentinel/sparc-ci-runner@sha256:ca630b685e97e970acf7fb19167e80da2d4e648c40b34a536c76760a2d98c2bc  # v0.13.0
     # A container job's default shell is `sh -e`; bash keeps the hosted
     # runner's semantics these scripts were written for (pipefail, <<<).
     defaults:

@@ -35,6 +35,11 @@ func TestLiveResponsesMatchTheGoldens(t *testing.T) {
 			case strings.Contains(path, "/cell/"):
 				node, col, _ := strings.Cut(base, "--")
 				url = "/v1/nodes/" + node + "/cell?col=" + strings.ToUpper(col)
+			case strings.Contains(path, "/heat-ksi/"):
+				url = "/v1/nodes/" + base + "/heat?axis=ksi"
+			case strings.Contains(path, "/cell-ksi/"):
+				node, col, _ := strings.Cut(base, "--")
+				url = "/v1/nodes/" + node + "/cell?axis=ksi&col=" + strings.ToUpper(col)
 			case strings.HasSuffix(path, "next-action.json"):
 				url = "/v1/nodes/" + p.NodeUUID + "/next-action"
 			default:

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"os"
 	"strings"
@@ -100,10 +101,11 @@ func TestPulledDocumentsAreWhatTheMockServes(t *testing.T) {
 	}
 }
 
-// #127: the mock reads nothing from a mapping yet, so a pulled folder holding
-// SPARC's crosswalk must serve exactly what the same folder without it serves.
-// Otherwise pulling mappings would change the HUD before the KSI axis exists.
-func TestAPulledMappingChangesNothingTheMockServes(t *testing.T) {
+// #127 pulled SPARC's crosswalk before anything read it; P2-5 reads it for the
+// KSI axis (#19). A pulled folder holding the crosswalk must serve exactly what
+// the same folder without it serves on the 800-53 axis, and must draw the KSI
+// axis through it, named in the heat. Without it the KSI axis is refused.
+func TestAPulledMappingDrawsOnlyTheKSIAxis(t *testing.T) {
 	const boundary = "6a1d2f8e-3c5b-4e7a-9f10-2b3c4d5e6f70"
 	c, _ := start(t, nistAsSPARC(t, boundary))
 	out := t.TempDir() + "/oscal"
@@ -123,7 +125,7 @@ func TestAPulledMappingChangesNothingTheMockServes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	served := func(dir string) string {
+	served := func(dir string) (string, *view.View) {
 		t.Helper()
 		set, err := view.LoadFS(os.DirFS(dir))
 		if err != nil {
@@ -137,21 +139,30 @@ func TestAPulledMappingChangesNothingTheMockServes(t *testing.T) {
 		if len(ps) != 1 {
 			t.Fatalf("personas %+v, want one", ps)
 		}
-		heat, ok := v.Heat(ps[0].PartyUUID, boundary, time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC))
+		heat, ok := v.Heat(ps[0].PartyUUID, boundary, time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC), view.AxisNIST)
 		if !ok {
 			t.Fatal("no heat for the boundary")
 		}
 		b, err := json.Marshal(map[string]any{
-			"tree": v.Tree(), "heat": heat, "personas": ps, "problems": v.Problems(), "summary": v.Summary(),
+			"tree": v.Tree(), "heat": heat, "personas": ps, "problems": v.Problems(),
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return string(b)
+		return string(b), v
 	}
-	with, base := served(out), served(without)
+	with, wv := served(out)
+	base, bv := served(without)
 	if with != base {
-		t.Fatalf("a mapping in the folder changed what the mock serves:\nwith:    %s\nwithout: %s", with, base)
+		t.Fatalf("a mapping in the folder changed the 800-53 answers:\nwith:    %s\nwithout: %s", with, base)
+	}
+	if err := bv.AxisAvailable(view.AxisKSI); !errors.Is(err, view.ErrNoCrosswalk) {
+		t.Errorf("without the crosswalk the KSI axis is offered: %v", err)
+	}
+	p := wv.Personas()[0]
+	ksi, ok := wv.Heat(p.PartyUUID, boundary, time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC), view.AxisKSI)
+	if !ok || ksi.Mapping == nil || ksi.Mapping.Title != view.KSICrosswalkTitle || ksi.Mapping.UUID != "51eb1536-8d94-4010-9eba-14f5836c4d36" {
+		t.Errorf("the pulled crosswalk does not draw the KSI axis, or is not named: %+v", ksi)
 	}
 	if !strings.Contains(base, `"rows":[{`) {
 		t.Fatalf("the heat has no rows, so the comparison proves nothing: %s", base)

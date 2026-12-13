@@ -197,9 +197,9 @@ func (t Tree) adder() adder {
 // adder writes one document into the tree and returns its bytes.
 type adder func(path string, doc any) ([]byte, error)
 
-// catalogDocuments emits the catalogs, the profile and the provider's
-// component definition, and returns the profile's bytes, which every SSP
-// hashes.
+// catalogDocuments emits the catalogs, the profile, the provider's component
+// definition and the KSI crosswalk, and returns the profile's bytes, which
+// every SSP hashes.
 func (g *Generator) catalogDocuments(add adder) ([]byte, error) {
 	catBytes, err := add(pathNISTCatalog, g.nistCatalog())
 	if err != nil {
@@ -214,6 +214,13 @@ func (g *Generator) catalogDocuments(add adder) ([]byte, error) {
 		return nil, err
 	}
 	if _, err := add(pathComponentDefinition, g.awsComponentDefinition(securityHubBytes)); err != nil {
+		return nil, err
+	}
+	crosswalk, err := g.ksiCrosswalk()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := add(pathKSICrosswalk, crosswalk); err != nil {
 		return nil, err
 	}
 	return profileBytes, nil

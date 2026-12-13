@@ -6,14 +6,14 @@
 #
 # Base images are pinned by digest only (Sonar docker:S6596). Bump deliberately
 # and re-measure with the scanners.
-#   golang 1.27.4    (matches ci.yml's go-version line)
+#   golang 1.27.5    (the Go of sparc-ci-runner v0.13.0, which ci.yml tests on)
 #   ubi10/ubi 10.3   (builder for the runtime root filesystem, never shipped)
 #   ubi10/nodejs-24-minimal 10.3-1796104840, Node 24.22.3 (builds web/, never shipped)
 ARG NODE_IMAGE=registry.access.redhat.com/ubi10/nodejs-24-minimal@sha256:ec698afc010b394f4fd4f4dbf0ee483a2e997b50e5a8e2e5b25cf970204335cd
-ARG GO_IMAGE=golang@sha256:fe517acaa580cc7915457080f850c37e618b3c1e750f98b58fc6429b605147a1
+ARG GO_IMAGE=golang@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb
 # Go's FIPS 140-3 module (#165). THE pin: build-sign-publish.yml's binaries job
 # reads this line rather than repeating it, so the image and the CLI binaries
-# cannot disagree. v1.0.0 is the CMVP-certified module (Go 1.27.4 resolves it to
+# cannot disagree. v1.0.0 is the CMVP-certified module (Go 1.27.5 resolves it to
 # v1.0.0-c2097c7c); write the version, never the `certified` alias, which moves
 # with the toolchain. FIPS mode is then on by default (fips140=on); `only` is not
 # used because UUIDv5 (RFC 9562) is defined over SHA-1.

@@ -3,7 +3,10 @@
 ## Container
 
 ```dockerfile
-FROM registry.access.redhat.com/ubi10/nodejs-24-minimal AS web
+FROM registry.access.redhat.com/ubi10/ubi AS web
+# Node from the nodejs.org release tarball, sha256-pinned (see below)
+RUN curl -fsSLO https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.gz \
+    && sha256sum -c node.sha256 && tar -xzf node-v*.tar.gz -C /opt/node --strip-components=1
 WORKDIR /opt/app-root/src
 COPY web/ .
 RUN npm ci --ignore-scripts && npm run build
@@ -42,8 +45,14 @@ builds `cmd/horizon` (#19, P2-4), whose default command in the image is `horizon
 in the fixture federation, the HUD built from
 `web/` (#122) and the static design demos, read-only for every user (`chmod -R u=rwX,go=rX` in the build stage)
 whatever modes the build context carries: `cmd/genfixtures` writes new files `0600`, which uid 1001 could not read
-(#117). The HUD's build stage is UBI 10's Node.js 22 minimal image, pinned by digest, installing from the lockfile with
-install scripts off; it is never shipped, only its `dist/` is. `cmd/horizon` will embed `dist/` with `go:embed`; the
+(#117). The HUD's build stage is the UBI 10 builder with Node installed from the nodejs.org release tarball
+(`ARG NODE_VERSION`, 26.15.0), checked against that release's SHA-256 for the build architecture, which the
+`Dockerfile` pins, and with the Node and npm versions asserted. `tests/node/verify-release.sh`, run by `contracts.yml`, proves
+those checksums are the ones Node signed: they must appear in the release's `SHASUMS256.txt`, with a valid signature
+from a key `nodejs/release-keys` lists at the commit the script pins. It installs from the lockfile with install scripts
+off, and it is never shipped, only its `dist/` is. A tarball rather than UBI's Node image, because the build must
+use the Node CI tests on: `web/.node-version`, held to the CI runner's Node, and `contracts.yml` fails a PR whose
+`NODE_VERSION` differs from it (owner, 2026-12-13, when UBI's Node 26 image was a patch behind the runner). `cmd/horizon` will embed `dist/` with `go:embed`; the
 mock serves it from a directory instead.
 
 ```bash

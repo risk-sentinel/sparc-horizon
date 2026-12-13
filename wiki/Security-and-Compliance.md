@@ -7,7 +7,7 @@ below.
 ## FIPS 140-3
 
 The service and both command-line tools are built with **Go's FIPS 140-3 cryptographic module**, `GOFIPS140=v1.0.0`
-(Go 1.27.4 builds it as `v1.0.0-c2097c7c`), and run in FIPS mode by default. Every binary reports it:
+(Go 1.27.5 builds it as `v1.0.0-c2097c7c`), and run in FIPS mode by default. Every binary reports it:
 
 ```text
 $ sparcpull -version

@@ -156,11 +156,11 @@ func (f *fakeHorizon) handler() http.Handler {
 			http.Error(w, "no horizon", http.StatusBadRequest)
 			return
 		}
-		axis := r.URL.Query().Get("axis")
-		if axis == "" || f.wrongAxis {
-			axis = "800-53"
-		}
-		if axis == "ksi" {
+		// The axis answered is one of the two the fake knows, never the
+		// request's text echoed back.
+		axis := "800-53"
+		if r.URL.Query().Get("axis") == "ksi" && !f.wrongAxis {
+			axis = "ksi"
 			time.Sleep(f.ksiCost)
 		}
 		switch r.PathValue("id") {

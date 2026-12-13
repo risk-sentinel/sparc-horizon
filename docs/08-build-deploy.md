@@ -47,7 +47,9 @@ in the fixture federation, the HUD built from
 whatever modes the build context carries: `cmd/genfixtures` writes new files `0600`, which uid 1001 could not read
 (#117). The HUD's build stage is the UBI 10 builder with Node installed from the nodejs.org release tarball
 (`ARG NODE_VERSION`, 26.15.0), checked against that release's SHA-256 for the build architecture, which the
-`Dockerfile` pins, and with the Node and npm versions asserted. It installs from the lockfile with install scripts
+`Dockerfile` pins, and with the Node and npm versions asserted. `tests/node/verify-release.sh`, run by `contracts.yml`, proves
+those checksums are the ones Node signed: they must appear in the release's `SHASUMS256.txt`, with a valid signature
+from a key `nodejs/release-keys` lists at the commit the script pins. It installs from the lockfile with install scripts
 off, and it is never shipped, only its `dist/` is. A tarball rather than UBI's Node image, because the build must
 use the Node CI tests on: `web/.node-version`, held to the CI runner's Node, and `contracts.yml` fails a PR whose
 `NODE_VERSION` differs from it (owner, 2026-12-13, when UBI's Node 26 image was a patch behind the runner). `cmd/horizon` will embed `dist/` with `go:embed`; the

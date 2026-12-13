@@ -11,7 +11,8 @@
 # Node for the web/ build (never shipped) is the nodejs.org release tarball on
 # the UBI builder, sha256-pinned per architecture in the web stage (SI-7).
 # NODE_VERSION must equal web/.node-version, the Node CI tests on; contracts.yml
-# fails the PR otherwise. Move it, and both checksums, with that pin.
+# fails the PR otherwise. Move it, and both checksums, with that pin;
+# tests/node/verify-release.sh proves the checksums are the ones Node signed.
 ARG NODE_VERSION=26.15.0
 ARG GO_IMAGE=golang@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb
 # Go's FIPS 140-3 module (#165). THE pin: build-sign-publish.yml's binaries job

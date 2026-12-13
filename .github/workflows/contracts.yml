@@ -478,3 +478,29 @@ jobs:
             exit 1
           fi
           echo "PASS — the image builds web/ on Node ${want}, as pinned."
+
+      - name: The pinned Node checksums are the ones Node signed
+        run: |
+          set -euo pipefail
+          # The checksums were copied from nodejs.org, so they hold the bytes but
+          # say nothing about who made them. This verifies the release's signed
+          # SHASUMS256.txt against Node's release keys at a pinned commit and
+          # requires both checksums in it (SI-7, threat model 2026-12-13).
+          tests/node/verify-release.sh
+
+      - name: Canary — a checksum Node did not sign must fail
+        run: |
+          set -euo pipefail
+          # A verifier that cannot fail proves nothing. Flip one hex digit of the
+          # x64 checksum in a copy of the Dockerfile; the check must refuse it.
+          planted="${RUNNER_TEMP}/Dockerfile"
+          awk '/amd64\) nodearch=x64;/ { sub(/sha=[0-9a-f]/, (match($0, /sha=0/) ? "sha=1" : "sha=0")) } { print }' Dockerfile > "${planted}"
+          if cmp -s Dockerfile "${planted}"; then
+            echo "::error::The canary could not plant a checksum; the Dockerfile's x64 line changed shape."
+            exit 1
+          fi
+          if tests/node/verify-release.sh "${planted}"; then
+            echo "::error::verify-release.sh accepted a checksum Node did not sign."
+            exit 1
+          fi
+          echo "PASS — the planted checksum was refused."

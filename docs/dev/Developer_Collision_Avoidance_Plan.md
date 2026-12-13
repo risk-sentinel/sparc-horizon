@@ -142,7 +142,7 @@ something nobody chose.
 | `govulncheck` | `tools/go.mod` / `tools/go.sum` (Dependabot `/tools`), shared with `actionlint`. CI runs the runner image's binary (#170) | `govulncheck.yml` asserts the scanner reports the locked version |
 | Trivy | `TRIVY_VERSION` in `sca-scan.yml` and `build-sign-publish.yml` | Bump both together |
 | Go FIPS 140-3 module | `ARG GOFIPS140` in `Dockerfile`, pinned once (#165) | `tests/fips/check.sh` and the release read it |
-| Base images | The `GO_IMAGE` and `UBI_BUILDER` digests, `NODE_VERSION` with its two tarball checksums, and the four package versions, in `Dockerfile` | `container.yml` builds the image on every PR |
+| Base images | The `GO_IMAGE` and `UBI_BUILDER` digests, `NODE_VERSION` with its two tarball checksums, the four runtime package versions and the web stage's `libatomic`, in `Dockerfile` | `container.yml` builds the image on every PR |
 | Node | `web/.node-version`, matching `ARG NODE_VERSION` in `Dockerfile` | `container.yml`'s `setup-node` reads `.node-version`. `web.yml` and the npm jobs in `contracts.yml` run in `sparc-ci-runner` and fail when its Node differs from `.node-version` (#147), and `contracts.yml`'s duplication job fails when `NODE_VERSION` differs from it (#203), so a Node bump moves three pins together: `.node-version`, `NODE_VERSION` with its checksums, and the ci-runner digest |
 | npm packages | `web/package.json` (exact) and `web/package-lock.json` | `web.yml` refuses a range or a runtime dependency; `npm audit --include=dev` gates at CRITICAL |
 

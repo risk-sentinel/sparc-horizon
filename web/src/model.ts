@@ -1,6 +1,6 @@
 // Pure functions behind the HUD: no DOM, no fetch, so node:test covers them.
 
-import type { HeatCell, NodeType, State, TreeNode } from "./types.ts";
+import type { Axis, HeatCell, NodeType, State, TreeNode } from "./types.ts";
 
 // --- States -----------------------------------------------------------------
 
@@ -53,6 +53,20 @@ export const FAMILIES: Readonly<Record<string, string>> = {
 
 export function familyName(col: string): string {
   return FAMILIES[col.toUpperCase()] ?? col;
+}
+
+/**
+ * A column's name on its axis. A KSI theme is named by its code alone: SPARC's
+ * crosswalk carries indicator ids, not theme titles, and Horizon does not
+ * author FedRAMP's (owner, 2026-12-13).
+ */
+export function columnName(col: string, axis: Axis): string {
+  return axis === "ksi" ? "FedRAMP 20x KSI theme" : familyName(col);
+}
+
+/** KSI indicator ids as FedRAMP prints them: `ksi-iam-aam` → `KSI-IAM-AAM`. */
+export function displayIndicator(id: string): string {
+  return id.toUpperCase();
 }
 
 /** Control ids as NIST prints them: `ac-2.1` → `AC-2(1)`. Others unchanged. */
@@ -109,8 +123,8 @@ export function countdown(date: string, from: string): string {
 // --- Cells ------------------------------------------------------------------
 
 /** The accessible name of a heat cell: everything the colour and glyph say. */
-export function cellLabel(row: string, cell: HeatCell): string {
-  const parts = [`${row}, ${cell.col} ${familyName(cell.col)}: ${STATES[cell.state].label}`];
+export function cellLabel(row: string, cell: HeatCell, axis: Axis = "800-53"): string {
+  const parts = [`${row}, ${cell.col} ${columnName(cell.col, axis)}: ${STATES[cell.state].label}`];
   if (cell.blockers > 0) parts.push(`${cell.blockers} blocking the authorization`);
   if (cell.worsening) parts.push("worsening");
   if (cell.inherited) parts.push("inherited");
@@ -174,9 +188,11 @@ export interface Route {
   row?: string | undefined;
   col?: string | undefined;
   chain?: string | undefined;
+  /** The column axis. Absent is the default, 800-53 families. */
+  axis?: "ksi" | undefined;
 }
 
-const KEYS = { persona: "p", node: "n", horizon: "h", row: "r", col: "c", chain: "x" } as const;
+const KEYS = { persona: "p", node: "n", horizon: "h", row: "r", col: "c", chain: "x", axis: "a" } as const;
 const UUID = /^[0-9a-f-]{36}$/i;
 const COL = /^[A-Za-z0-9.-]{1,16}$/;
 const PERSONA = /^[\w.-]{1,128}$/;
@@ -197,7 +213,18 @@ export function parseRoute(hash: string): Route {
   if (c !== null && COL.test(c)) r.col = c.toUpperCase();
   const x = q.get(KEYS.chain);
   if (x !== null && UUID.test(x)) r.chain = x;
+  if (q.get(KEYS.axis) === "ksi") r.axis = "ksi";
   return r;
+}
+
+/**
+ * The same node and horizon on the other axis. The open cell and chain are
+ * closed: a column names a family on one axis and a theme on the other.
+ */
+export function switchAxis(r: Route, axis: Axis): Route {
+  const next: Route = { persona: r.persona, node: r.node, horizon: r.horizon };
+  if (axis === "ksi") next.axis = "ksi";
+  return next;
 }
 
 export function formatRoute(r: Route): string {

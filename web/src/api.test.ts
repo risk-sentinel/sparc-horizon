@@ -49,6 +49,29 @@ describe("Api", () => {
     for (const c of calls) assert.equal(c.headers[PERSONA_HEADER], "so-ods-portal");
   });
 
+  test("the KSI axis is asked for by name; 800-53 is the default and is not sent", async () => {
+    const calls: Call[] = [];
+    const api = new Api("p", fake(200, {}, calls));
+    await api.heat("n1", undefined, "ksi");
+    await api.cell("n1", "IAM", "2026-10-15", "ksi");
+    await api.heat("n1", undefined, "800-53");
+    await api.cell("n1", "AC", undefined, "800-53");
+    assert.deepEqual(
+      calls.map((c) => c.url),
+      ["/v1/nodes/n1/heat?axis=ksi", "/v1/nodes/n1/cell?col=IAM&horizon=2026-10-15&axis=ksi", "/v1/nodes/n1/heat", "/v1/nodes/n1/cell?col=AC"],
+    );
+  });
+
+  test("an axis the documents cannot draw is told apart from not visible", async () => {
+    const e = await new Api("p", fake(409, { error: "axis_unavailable", detail: "no crosswalk" })).heat("n1", undefined, "ksi").catch((x: unknown) => x);
+    assert.ok(e instanceof ApiError);
+    assert.equal(e.axisUnavailable, true);
+    assert.equal(e.notVisible, false);
+    const other = await new Api("p", fake(409, { error: "conflict" })).tree().catch((x: unknown) => x);
+    assert.ok(other instanceof ApiError);
+    assert.equal(other.axisUnavailable, false);
+  });
+
   test("no header when there is no persona to name", async () => {
     const calls: Call[] = [];
     await new Api("", fake(200, {}, calls)).tree();

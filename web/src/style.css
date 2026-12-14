@@ -379,6 +379,57 @@ td.none::after {
   content: "·";
 }
 
+/* The axis toggle sits with the heading: the switch is made in place. */
+.heat-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  margin: 0 0 0.6rem;
+}
+
+.heat-head h2 {
+  margin: 0;
+}
+
+.axis {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.axis button {
+  font-size: 0.85rem;
+}
+
+/* Pressed reads by weight and border as well as colour (WCAG 1.4.1). */
+.axis button[aria-pressed="true"] {
+  border: 2px solid var(--accent);
+  font-weight: 600;
+}
+
+.mapping,
+.via {
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
+.mapping {
+  margin: 0 0 0.6rem;
+}
+
+.via code {
+  font-family: var(--mono);
+}
+
+.refused {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--bad);
+  border-radius: 6px;
+  padding: 0.6rem 0.8rem;
+}
+
 .collapsed {
   margin: 0.8rem 0 0;
   color: var(--ink-2);

@@ -3,6 +3,9 @@
 
 export type State = "nominal" | "watch" | "degraded" | "blocks";
 
+/** The heat's column axis: NIST families, or FedRAMP 20x KSI themes. */
+export type Axis = "800-53" | "ksi";
+
 export type NodeType = "federation" | "organization" | "boundary" | "system";
 
 export interface Persona {
@@ -37,10 +40,21 @@ export interface HeatRow {
   cells: HeatCell[];
 }
 
+/** On the KSI axis: the crosswalk the columns were placed through. */
+export interface Mapping {
+  uuid: string;
+  title: string;
+  version: string;
+}
+
 export interface Heat {
   node: string;
   horizon: string;
-  axis: string;
+  axis: Axis;
+  /** On `axis=ksi` only. */
+  mapping?: Mapping;
+  /** On `axis=ksi` only: controls the crosswalk places under no theme. */
+  offAxis?: number;
   columns: string[];
   collapsed: string[];
   rows: HeatRow[];
@@ -54,6 +68,8 @@ export interface CellControl {
   expires?: string;
   blocksAto: boolean;
   chain: string;
+  /** On `axis=ksi` only: the indicators that place the control in this theme, sorted. */
+  via?: string[];
 }
 
 export interface CellDetail {

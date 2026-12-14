@@ -3,6 +3,7 @@
 
 import type {
   ApiErrorBody,
+  Axis,
   CellDetail,
   Chain,
   Export,
@@ -29,6 +30,16 @@ export class ApiError extends Error {
   get notVisible(): boolean {
     return this.status === 404;
   }
+
+  /** The documents cannot draw the asked-for axis (409); never a fallback. */
+  get axisUnavailable(): boolean {
+    return this.status === 409 && this.code === "axis_unavailable";
+  }
+}
+
+/** 800-53 is the server's default and is not sent. */
+function axisParam(axis: Axis | undefined): string | undefined {
+  return axis === "ksi" ? axis : undefined;
 }
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -73,12 +84,12 @@ export class Api {
     return this.get("/v1/tree");
   }
 
-  heat(node: string, horizon?: string): Promise<Heat> {
-    return this.get(`/v1/nodes/${encodeURIComponent(node)}/heat${query({ horizon })}`);
+  heat(node: string, horizon?: string, axis?: Axis): Promise<Heat> {
+    return this.get(`/v1/nodes/${encodeURIComponent(node)}/heat${query({ horizon, axis: axisParam(axis) })}`);
   }
 
-  cell(node: string, col: string, horizon?: string): Promise<CellDetail> {
-    return this.get(`/v1/nodes/${encodeURIComponent(node)}/cell${query({ col, horizon })}`);
+  cell(node: string, col: string, horizon?: string, axis?: Axis): Promise<CellDetail> {
+    return this.get(`/v1/nodes/${encodeURIComponent(node)}/cell${query({ col, horizon, axis: axisParam(axis) })}`);
   }
 
   nextAction(node: string, horizon?: string): Promise<NextAction> {

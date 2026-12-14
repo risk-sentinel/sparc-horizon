@@ -6,13 +6,16 @@ import {
   addDays,
   byWorst,
   cellLabel,
+  columnName,
   countdown,
   daysBetween,
   displayControl,
+  displayIndicator,
   drillable,
   familyName,
   findNode,
   formatRoute,
+  switchAxis,
   isIsoDate,
   isState,
   names,
@@ -69,6 +72,25 @@ describe("states", () => {
       cellLabel("Portal", { col: "XX", state: "nominal", blockers: 0, worsening: false, inherited: false }),
       "Portal, XX XX: Nominal",
     );
+  });
+});
+
+describe("KSI themes", () => {
+  test("a theme is named by its code alone: Horizon authors no FedRAMP titles", () => {
+    assert.equal(columnName("IAM", "ksi"), "FedRAMP 20x KSI theme");
+    assert.equal(columnName("AC", "ksi"), "FedRAMP 20x KSI theme");
+    assert.equal(columnName("AC", "800-53"), "Access Control");
+  });
+
+  test("a KSI cell's accessible name says it is a theme", () => {
+    assert.equal(
+      cellLabel("Portal", { col: "IAM", state: "degraded", blockers: 0, worsening: false, inherited: true }, "ksi"),
+      "Portal, IAM FedRAMP 20x KSI theme: Degraded, inherited",
+    );
+  });
+
+  test("indicators as FedRAMP prints them", () => {
+    assert.equal(displayIndicator("ksi-iam-aam"), "KSI-IAM-AAM");
   });
 });
 
@@ -171,6 +193,28 @@ describe("route", () => {
       "#p=" + encodeURIComponent("<img src=x>") + "&n=../../etc&h=2026-02-30&r=x&c=" + encodeURIComponent("SI;drop") + "&x=" + "a".repeat(37),
     );
     assert.deepEqual(r, {});
+  });
+
+  test("the axis round-trips, and only ksi is written", () => {
+    assert.deepEqual(parseRoute(formatRoute({ ...full, axis: "ksi" })), { ...full, axis: "ksi" });
+    assert.equal(parseRoute("#a=ksi").axis, "ksi");
+    assert.equal(parseRoute("#a=KSI").axis, undefined);
+    assert.equal(parseRoute("#a=800-53").axis, undefined);
+    assert.equal(parseRoute("#a=" + encodeURIComponent("ksi;x")).axis, undefined);
+  });
+
+  test("switching axis closes the cell and the chain, which name a column on the other axis", () => {
+    assert.deepEqual(switchAxis(full, "ksi"), {
+      persona: full.persona,
+      node: full.node,
+      horizon: full.horizon,
+      axis: "ksi",
+    });
+    assert.deepEqual(switchAxis({ ...full, axis: "ksi" }, "800-53"), {
+      persona: full.persona,
+      node: full.node,
+      horizon: full.horizon,
+    });
   });
 
   test("undefined fields are omitted", () => {

@@ -11,31 +11,38 @@ import {
   addDays,
   byWorst,
   cellLabel,
+  columnName,
   countdown,
   daysBetween,
   displayControl,
+  displayIndicator,
   drillable,
-  familyName,
   findNode,
   formatRoute,
   names,
   parseRoute,
   pathTo,
   shortId,
+  switchAxis,
   today,
   type Route,
 } from "./model.ts";
 import { initTheme, themeButton } from "./theme.ts";
-import type { CellDetail, Chain, Export, Heat, HeatCell, HeatRow, NextAction, Persona, TreeNode } from "./types.ts";
+import type { Axis, CellDetail, Chain, Export, Heat, HeatCell, HeatRow, NextAction, Persona, TreeNode } from "./types.ts";
 
 const LOOK_AHEAD_DAYS = 365;
+
+/** The documents cannot draw the asked-for axis (409): said in place, never a fallback. */
+interface Refusal {
+  refused: string;
+}
 
 interface Loaded {
   route: Route;
   persona: Persona | undefined;
   tree: TreeNode;
   node: TreeNode;
-  heat: Heat | undefined;
+  heat: Heat | Refusal | undefined;
   next: NextAction | undefined;
   cell: CellDetail | undefined;
   chain: Chain | undefined;
@@ -68,6 +75,23 @@ async function optional<T>(p: Promise<T>): Promise<T | undefined> {
   }
 }
 
+function axisOf(r: Route): Axis {
+  return r.axis ?? "800-53";
+}
+
+async function drawable<T>(p: Promise<T>): Promise<T | Refusal | undefined> {
+  try {
+    return await optional(p);
+  } catch (e) {
+    if (e instanceof ApiError && e.axisUnavailable) return { refused: e.message };
+    throw e;
+  }
+}
+
+function isRefusal(x: object): x is Refusal {
+  return "refused" in x;
+}
+
 async function load(): Promise<void> {
   const mine = ++generation;
   const route = parseRoute(location.hash);
@@ -83,18 +107,19 @@ async function load(): Promise<void> {
     const node = route.node === undefined ? tree : findNode(tree, route.node);
     if (node === undefined) {
       // Not in this caller's tree, perhaps after switching persona.
-      go({ persona: route.persona, horizon: route.horizon });
+      go({ persona: route.persona, horizon: route.horizon, axis: route.axis });
       return;
     }
     const heatNode = drillable(node) ? node.id : undefined;
     const [heat, next, cell, chain, exp] = await Promise.all([
-      heatNode === undefined ? undefined : optional(api.heat(heatNode, route.horizon)),
+      heatNode === undefined ? undefined : drawable(api.heat(heatNode, route.horizon, axisOf(route))),
       optional(api.nextAction(node.id, route.horizon)),
       cellFor(api, tree, node, route),
       route.chain === undefined ? undefined : optional(api.chain(route.chain)),
       node.nodeType === "boundary" ? optional(api.export(node.id)) : undefined,
     ]);
-    if (route.horizon === undefined) serverDefault = heat?.horizon ?? next?.horizon ?? serverDefault;
+    const drawn = heat === undefined || isRefusal(heat) ? undefined : heat;
+    if (route.horizon === undefined) serverDefault = drawn?.horizon ?? next?.horizon ?? serverDefault;
     if (mine !== generation) return;
     render({ route, persona, tree, node, heat, next, cell, chain, exp, base: serverDefault ?? today() });
   } catch (e) {
@@ -113,8 +138,14 @@ async function load(): Promise<void> {
 async function cellFor(api: Api, tree: TreeNode, node: TreeNode, route: Route): Promise<CellDetail | undefined> {
   if (route.col === undefined || !drillable(node)) return undefined;
   const row = route.row === undefined ? undefined : findNode(tree, route.row);
-  if (row !== undefined && drillable(row)) return optional(api.cell(row.id, route.col, route.horizon));
-  const c = await optional(api.cell(node.id, route.col, route.horizon));
+  const axis = axisOf(route);
+  // A refused axis is said once, by the heat; the cell then has nothing to show.
+  const cell = async (id: string, col: string): Promise<CellDetail | undefined> => {
+    const c = await drawable(api.cell(id, col, route.horizon, axis));
+    return c === undefined || isRefusal(c) ? undefined : c;
+  };
+  if (row !== undefined && drillable(row)) return cell(row.id, route.col);
+  const c = await cell(node.id, route.col);
   if (c === undefined || row === undefined) return c;
   return { ...c, controls: c.controls.filter((x) => x.component === row.id) };
 }
@@ -174,7 +205,7 @@ function personaPicker(v: Loaded): HTMLElement {
     select.append(el("option", { value: p.id, selected: p.id === v.persona?.id }, p.name));
   }
   select.addEventListener("change", () => {
-    go({ persona: select.value, horizon: v.route.horizon });
+    go({ persona: select.value, horizon: v.route.horizon, axis: v.route.axis });
   });
   return el(
     "div",
@@ -241,7 +272,7 @@ function breadcrumb(v: Loaded): HTMLElement {
         {},
         last
           ? el("span", { "aria-current": "page" }, n.name)
-          : el("a", { href: formatRoute({ persona: v.route.persona, node: n.id, horizon: v.route.horizon }) }, n.name),
+          : el("a", { href: formatRoute({ persona: v.route.persona, node: n.id, horizon: v.route.horizon, axis: v.route.axis }) }, n.name),
       ),
     );
   });
@@ -280,14 +311,48 @@ function heatSection(v: Loaded, horizon: string): HTMLElement {
     return s;
   }
   const h = v.heat;
-  append(s, [el("h2", { id: "heat-h" }, "Control families by ", childNoun(v.node))]);
+  const axis = axisOf(v.route);
+  const ksi = axis === "ksi";
+  append(s, [
+    el("div", { class: "heat-head" }, el("h2", { id: "heat-h" }, ksi ? "KSI themes by " : "Control families by ", childNoun(v.node)), h === undefined ? null : axisToggle(v)),
+  ]);
   if (h === undefined) {
     s.append(el("p", { class: "quiet" }, "No heatmap for this node."));
     return s;
   }
+  if (isRefusal(h)) {
+    s.append(
+      el(
+        "p",
+        { class: "refused", role: "status" },
+        el("strong", {}, "The documents cannot draw the KSI axis. "),
+        `The server says: ${h.refused.replace(/\.$/, "")}.`,
+      ),
+    );
+    return s;
+  }
+  if (h.mapping !== undefined) {
+    s.append(
+      el(
+        "p",
+        { class: "mapping" },
+        "Placed through ",
+        el("cite", {}, h.mapping.title),
+        `, version ${h.mapping.version}.`,
+        h.offAxis === undefined || h.offAxis === 0
+          ? ""
+          : ` ${h.offAxis} control${h.offAxis === 1 ? "" : "s"} beneath this node ${h.offAxis === 1 ? "is" : "are"} under no theme.`,
+      ),
+    );
+  }
   if (h.columns.length === 0) {
     s.append(
-      el("p", { class: "all-quiet" }, el("span", { "aria-hidden": "true" }, STATES.nominal.glyph, " "), `Every family is nominal at ${horizon}.`),
+      el(
+        "p",
+        { class: "all-quiet" },
+        el("span", { "aria-hidden": "true" }, STATES.nominal.glyph, " "),
+        `Every ${ksi ? "theme" : "family"} is nominal at ${horizon}.`,
+      ),
     );
   } else {
     s.append(heatTable(v, h));
@@ -298,12 +363,29 @@ function heatSection(v: Loaded, horizon: string): HTMLElement {
         "p",
         { class: "collapsed" },
         el("span", { class: "label" }, "Nominal, collapsed: "),
-        ...h.collapsed.map((c) => el("abbr", { title: familyName(c) }, c)),
+        ...h.collapsed.map((c) => el("abbr", { title: columnName(c, axis) }, c)),
       ),
     );
   }
   s.append(legend());
   return s;
+}
+
+/** Two buttons, so the axis is switched in place and read as pressed or not. */
+function axisToggle(v: Loaded): HTMLElement {
+  const current = axisOf(v.route);
+  const group = el("div", { class: "axis", role: "group", "aria-label": "Column axis" });
+  for (const [axis, label] of [
+    ["800-53", "800-53 families"],
+    ["ksi", "FedRAMP 20x KSI themes"],
+  ] as const) {
+    const b = el("button", { type: "button", id: `axis-${axis}`, "aria-pressed": String(axis === current) }, label);
+    b.addEventListener("click", () => {
+      if (axis !== current) go(switchAxis(v.route, axis));
+    });
+    group.append(b);
+  }
+  return group;
 }
 
 function childNoun(n: TreeNode): string {
@@ -315,8 +397,9 @@ function childNoun(n: TreeNode): string {
 
 function heatTable(v: Loaded, h: Heat): HTMLElement {
   const head = el("tr", {}, el("th", { scope: "col" }, el("span", { class: "visually-hidden" }, "Row")));
+  const axis = axisOf(v.route);
   for (const c of h.columns) {
-    head.append(el("th", { scope: "col" }, el("abbr", { title: familyName(c) }, c)));
+    head.append(el("th", { scope: "col" }, el("abbr", { title: columnName(c, axis) }, c)));
   }
   const body = el("tbody");
   for (const row of h.rows) {
@@ -330,7 +413,7 @@ function heatTable(v: Loaded, h: Heat): HTMLElement {
   return el(
     "div",
     { class: "scroll" },
-    el("table", { class: "grid" }, el("caption", { class: "visually-hidden" }, "Control family state by row"), el("thead", {}, head), body),
+    el("table", { class: "grid" }, el("caption", { class: "visually-hidden" }, axis === "ksi" ? "KSI theme state by row" : "Control family state by row"), el("thead", {}, head), body),
   );
 }
 
@@ -339,7 +422,7 @@ function rowHeader(v: Loaded, row: HeatRow): HTMLElement {
   const child = findNode(v.tree, row.id);
   const name =
     child !== undefined && drillable(child)
-      ? el("a", { href: formatRoute({ persona: v.route.persona, node: row.id, horizon: v.route.horizon }) }, row.name)
+      ? el("a", { href: formatRoute({ persona: v.route.persona, node: row.id, horizon: v.route.horizon, axis: v.route.axis }) }, row.name)
       : row.name;
   return el("th", { scope: "row" }, name);
 }
@@ -354,7 +437,7 @@ function cellButton(v: Loaded, row: HeatRow, cell: HeatCell): HTMLButtonElement 
       type: "button",
       id: `cell-${row.id}-${cell.col}`,
       class: classes.join(" "),
-      "aria-label": cellLabel(row.name, cell),
+      "aria-label": cellLabel(row.name, cell, axisOf(v.route)),
       "aria-pressed": String(v.route.col === cell.col && v.route.row === row.id),
     },
     el("span", { class: "glyph", "aria-hidden": "true" }, STATES[cell.state].glyph),
@@ -362,7 +445,7 @@ function cellButton(v: Loaded, row: HeatRow, cell: HeatCell): HTMLButtonElement 
     cell.worsening ? el("span", { class: "trend", "aria-hidden": "true" }, "↘") : null,
   );
   b.addEventListener("click", () => {
-    go({ persona: v.route.persona, node: v.node.id, horizon: v.route.horizon, row: row.id, col: cell.col });
+    go({ persona: v.route.persona, node: v.node.id, horizon: v.route.horizon, axis: v.route.axis, row: row.id, col: cell.col });
   });
   return b;
 }
@@ -396,7 +479,8 @@ function detail(v: Loaded, horizon: string): HTMLElement | null {
 
 function cellPanel(v: Loaded, c: CellDetail, horizon: string): HTMLElement {
   const label = names(v.tree);
-  const close = el("button", { type: "button", class: "close", id: "cell-close", "aria-label": "Close family detail" }, "×");
+  const axis = axisOf(v.route);
+  const close = el("button", { type: "button", class: "close", id: "cell-close", "aria-label": axis === "ksi" ? "Close theme detail" : "Close family detail" }, "×");
   close.addEventListener("click", () => {
     go({ ...v.route, row: undefined, col: undefined, chain: undefined });
   });
@@ -424,6 +508,9 @@ function cellPanel(v: Loaded, c: CellDetail, horizon: string): HTMLElement {
           el("span", { class: "visually-hidden" }, `: ${STATES[ctl.state].label}`),
           ctl.blocksAto ? el("span", { class: "ato" }, "Blocks ATO") : null,
           el("p", {}, ctl.reason),
+          ctl.via === undefined || ctl.via.length === 0
+            ? null
+            : el("p", { class: "via" }, "Placed by ", ...ctl.via.flatMap((k, i) => [i === 0 ? "" : ", ", el("code", {}, displayIndicator(k))])),
           ctl.expires === undefined
             ? null
             : el("p", { class: "expires" }, "Evidence expires ", el("time", { datetime: ctl.expires }, ctl.expires), ` — ${countdown(ctl.expires, horizon)} at the horizon`),
@@ -438,7 +525,7 @@ function cellPanel(v: Loaded, c: CellDetail, horizon: string): HTMLElement {
     el(
       "div",
       { class: "panel-head" },
-      el("h2", { id: "cell-h", tabindex: -1 }, `${c.col} · ${familyName(c.col)}`, v.route.row === undefined ? "" : ` · ${label.get(v.route.row) ?? ""}`),
+      el("h2", { id: "cell-h", tabindex: -1 }, `${c.col} · ${columnName(c.col, axis)}`, v.route.row === undefined ? "" : ` · ${label.get(v.route.row) ?? ""}`),
       close,
     ),
     el("p", { class: "quiet" }, `${c.controls.length} control${c.controls.length === 1 ? "" : "s"} at ${c.horizon}, worst first.`),

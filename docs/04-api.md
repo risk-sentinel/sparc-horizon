@@ -138,3 +138,11 @@ thresholds are the 800-53 axis's.
   ]}]
 }
 ```
+
+**In the HUD**, the axis is a pair of buttons beside the heat's heading, and it is in the URL (`a=ksi`;
+800-53 is the default and is not written). Switching axis closes an open cell and evidence chain, since a
+column names a family on one axis and a theme on the other. On the KSI axis the heat names the crosswalk
+(title and version) and states `offAxis` as a count of controls under no theme, and each control in a cell
+lists its `via` indicators. A theme column shows its code only: the crosswalk carries indicator ids, not
+theme titles, and Horizon does not author FedRAMP's (owner, 2026-12-13). A `409 axis_unavailable` is said
+in the heat's place, with the toggle still there; the HUD does not fall back to the 800-53 axis.

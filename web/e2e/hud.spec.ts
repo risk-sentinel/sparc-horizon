@@ -188,3 +188,86 @@ test("no horizontal scroll at phone width", async ({ page }) => {
     expect(scroll, `${p.id}: page is ${scroll}px wide in a ${width}px viewport`).toBeLessThanOrEqual(width);
   }
 });
+
+/** Whether these documents can draw the KSI axis for this persona's root: the API decides, the HUD must agree. */
+async function ksiFor(page: Page, p: Persona): Promise<{ root: Tree; status: number }> {
+  const headers = { "X-Horizon-Persona": p.id };
+  const root = (await (await page.request.get("/v1/tree", { headers })).json()) as Tree;
+  const res = await page.request.get(`/v1/nodes/${root.id}/heat?axis=ksi`, { headers });
+  expect([200, 404, 409]).toContain(res.status());
+  return { root, status: res.status() };
+}
+
+test("the KSI axis is a toggle in the URL; a KSI cell names the indicators that placed each control", async ({ page }) => {
+  const csp = await trapCsp(page);
+  for (const p of await personas(page)) {
+    const { status } = await ksiFor(page, p);
+    if (status !== 200) continue;
+    await page.goto(`/#p=${encodeURIComponent(p.id)}`);
+    await expect(page.locator("#axis-800-53")).toHaveAttribute("aria-pressed", "true");
+    await page.locator("#axis-ksi").click();
+    await expect(page).toHaveURL(/a=ksi/);
+    await expect(page.locator("#axis-ksi")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#heat-h")).toContainText("KSI themes by");
+    await expect(page.locator(".mapping")).toContainText("FedRAMP 20x KSI to NIST SP 800-53 Rev 5");
+    for (const th of await page.locator(".grid thead abbr").all()) {
+      await expect(th).toHaveAttribute("title", "FedRAMP 20x KSI theme");
+    }
+    const cell = page.locator("button.cell").first();
+    if ((await cell.count()) > 0) {
+      await cell.click();
+      await expect(page).toHaveURL(/a=ksi/);
+      await expect(page.locator("#cell-h")).toContainText("FedRAMP 20x KSI theme");
+      await expect(page.locator(".controls .via").first()).toContainText(/KSI-[A-Z]{3}-[A-Z]{3}/);
+    }
+    // Back to 800-53: the open cell names a theme, so it closes.
+    await page.locator("#axis-800-53").click();
+    await expect(page).not.toHaveURL(/a=ksi/);
+    await expect(page).not.toHaveURL(/c=/);
+    await expect(page.locator("#heat-h")).toContainText("Control families by");
+    expect(await csp()).toEqual([]);
+    return;
+  }
+  test.skip(true, "these documents cannot draw the KSI axis for any persona");
+});
+
+test("an axis the documents cannot draw is said in place, never drawn as 800-53", async ({ page }) => {
+  for (const p of await personas(page)) {
+    const { root, status } = await ksiFor(page, p);
+    if (status !== 409) continue;
+    await page.goto(`/#p=${encodeURIComponent(p.id)}&a=ksi`);
+    await expect(page.locator("h1")).toHaveText(root.name);
+    await expect(page.locator(".refused")).toContainText("cannot draw the KSI axis");
+    await expect(page.locator(".grid")).toHaveCount(0);
+    await expect(page.locator("#axis-ksi")).toHaveAttribute("aria-pressed", "true");
+    await page.locator("#axis-800-53").click();
+    await expect(page.locator(".refused")).toHaveCount(0);
+    return;
+  }
+  test.skip(true, "these documents draw the KSI axis for every persona");
+});
+
+test("the KSI axis passes axe in both themes, with a cell open, and the toggle works from the keyboard", async ({ page }) => {
+  const [p] = await personas(page);
+  if (p === undefined) throw new Error("no persona");
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.goto(`/#p=${encodeURIComponent(p.id)}`);
+    await expect(page.locator("h1")).toBeVisible();
+    // A hash-only navigation keeps the last pass's KSI view until the new render lands.
+    await expect(page.locator("#heat-h")).toContainText(/^(Control families by|Controls)/);
+    // Skip only when there is no heatmap at all; a heatmap without the toggle is a failure.
+    test.skip((await page.locator(".grid, .all-quiet").count()) === 0, "no heatmap at this persona's root");
+    await page.locator("#axis-ksi").focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/a=ksi/);
+    await expect(page.locator(".grid, .refused, .all-quiet").first()).toBeVisible();
+    await axe(page);
+    const cell = page.locator("button.cell").first();
+    if ((await cell.count()) > 0) {
+      await cell.click();
+      await expect(page.locator("#cell-h")).toBeVisible();
+      await axe(page);
+    }
+  }
+});
